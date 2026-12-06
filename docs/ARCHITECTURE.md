@@ -19,7 +19,7 @@ The intended product is a multi-tenant Company Profiles & Workflow-to-Markdown B
 | Database authorisation | PostgreSQL Row-Level Security (RLS) |
 | CI platform | GitHub Actions |
 
-No hosting provider, deployment topology, paid service, additional framework, UI library, ORM, queue, storage service, or external integration is approved by this baseline.
+No application hosting provider, deployment topology, paid service, additional framework, UI library, ORM, queue, runtime storage service, or external integration is approved by this baseline. The separately approved B2 backup concept is design-only and is not an application runtime storage approval.
 
 ## 3. Request and identity model
 
