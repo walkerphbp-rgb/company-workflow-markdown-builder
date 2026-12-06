@@ -24,19 +24,30 @@ The following are fixed requirements:
 
 The precise Owner action list (for example, which profile settings or membership administration actions Owners may perform) still requires explicit approval. Do not infer additional privileges merely from the title.
 
-## 3. Other roles
+## 3. Phase 1 application roles
 
-The product concept mentions organisational roles and responsibilities, but these are not automatically application access roles.
+Phase 1 uses the proposed fixed application roles Owner, Admin, and Member. These are company-scoped security roles, distinct from future organisational job titles, roles, and responsibilities.
 
-No non-Owner application role names or permissions are approved in the current baseline. In particular, do not silently create Admin, Manager, Editor, Member, Viewer, or custom-role privileges. These labels may describe future organisational concepts, not security roles.
+The Owner rules in section 2 are approved. Admin and Member are proposed role names only; no privilege may be inferred from either label. The following is a permission proposal for project-owner review, not an approved grant:
 
-Before implementation, the project owner must decide:
-- which non-Owner access roles exist;
-- whether roles are fixed or customisable per company;
-- whether permissions are role-based, capability-based, or a combination;
-- who may invite, approve, change, suspend, or remove members;
-- which operations require Owner-only authority;
-- whether any actions require more than one approver.
+| Capability | Owner | Admin | Member |
+|---|---|---|---|
+| View core company profile | Proposed: allow | Proposed: allow | Proposed: allow |
+| Edit company name, description, and industry | Proposed: allow | Proposed: allow | Proposed: deny |
+| Create and revoke invitations | Proposed: allow | Proposed: allow | Proposed: deny |
+| Change roles, remove members, or manage Owners | Owner authority; exact operations require approval | Proposed: deny | Proposed: deny |
+| Departments, teams, organisational roles, policies, workflows, or documents | Out of Phase 1 | Out of Phase 1 | Out of Phase 1 |
+
+The project owner must approve or amend every proposed Admin and Member permission before implementation. Roles are fixed for Phase 1; custom roles are deferred.
+
+Membership onboarding is invitation-based. Only an authorised inviter may create or revoke invitations. An invitation is pending and grants no company access; acceptance must be bound to the authenticated identity and must not allow client-selected role elevation. The proposal is that Owners and Admins may invite, while Members may not. Invitation expiry, email matching, revocation, and re-invitation rules require owner approval.
+
+Before implementation, the project owner must approve:
+- the Admin and Member permission matrix;
+- who may invite, revoke invitations, change roles, suspend, or remove members;
+- exact Owner-only membership and ownership operations;
+- invitation expiry, acceptance, revocation, and re-invitation behaviour;
+- whether any action requires more than one approver.
 
 ## 4. Permission evaluation
 
