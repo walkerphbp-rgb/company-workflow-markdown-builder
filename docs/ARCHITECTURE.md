@@ -143,3 +143,19 @@ These must be tested against an isolated real Appwrite project before implementa
 ## 12. Explicit authorization boundary
 
 This document is design-only. The current authorization covers editing the five repository specification documents only. It does not authorize Appwrite account/project creation, B2 configuration, secrets, application code, schema/migration implementation, permission/function configuration, CI implementation, deployment, or paid services.
+## 13. Amendment clarification — verification and authorization gates
+
+The request flow in sections 3–5 is mandatory for every protected company operation: verify the request-scoped Appwrite session server-side; derive the caller identity only from that verified context; treat X-Company-Id as untrusted input; verify active membership and authoritative role; authorize the requested action; then perform the operation using the least-privileged suitable access path. A privileged API-key operation must repeat the caller, company, membership and action checks before accessing data.
+
+Before any Appwrite provisioning, separately define and review:
+- the exact server-side session-verification method and request-scoped SDK construction;
+- the minimum API-key scopes required for each privileged operation;
+- the resource-permission bypass implications of those scopes;
+- the table/row grants for each company-owned and sensitive table;
+- the permission reconciliation and failure-recovery procedure.
+
+The following are required platform-test groups, not claims of completed testing: direct client SDK access versus server routes; table-level plus row-level additive grants; role downgrade and membership-removal revocation; invitation uniqueness and concurrent lifecycle operations; transaction rollback/conflict/retry; and concurrent last-Owner changes.
+
+**Separate test-project authorization:** this documentation amendment does not authorize an Appwrite account or project. Any isolated Appwrite test project, including one used only for verification, requires separate explicit owner authorization before creation or use. Until then, all platform-specific results remain OPEN — NOT VERIFIED.
+
+For Backblaze B2, do not assume that an advertised free allowance makes the planned backup/export workload free. Recheck current storage, transaction, download/egress and other applicable limits against the proposed workload before any provisioning. If the $0 boundary cannot be maintained, stop and request owner direction; do not enable paid overage or upgrade.
