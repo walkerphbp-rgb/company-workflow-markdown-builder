@@ -1,6 +1,6 @@
 # Phase 1 Architecture
 
-**Status:** Appwrite architecture adaptation — design draft for owner review. This document replaces the former Supabase/PostgreSQL architecture. It does not authorise account creation, project provisioning, repository changes beyond this approved documentation task, application implementation, service configuration, credentials, deployment, or paid services.
+**Status:** Appwrite architecture adaptation — design draft for owner review. This document defines the Appwrite-based target architecture. It does not authorise account creation, project provisioning, repository changes beyond this approved documentation task, application implementation, service configuration, credentials, deployment, or paid services.
 
 ## 1. Product boundary
 
@@ -22,7 +22,7 @@ The product is a multi-tenant Company Profiles & Workflow-to-Markdown Builder. T
 | CI | GitHub Actions |
 | Cost boundary | $0 operating-cost target; no upgrades or paid services |
 
-Supabase is removed from the target architecture. Do not retain Supabase Auth, PostgreSQL, RLS, Supabase client libraries, Supabase migrations, or Supabase-specific functions in new design or implementation work.
+The target architecture uses Appwrite Auth and TablesDB exclusively for authentication and application data. Do not introduce a second authentication provider or database.
 
 Netlify Free is not an approved hosting decision in this document. Hosting and deployment topology remain open and require separate review. Appwrite Cloud Free has usage limits and inactivity-pause behaviour described below.
 
@@ -59,7 +59,7 @@ Never silently select a default company or reuse company context from another re
 
 ## 5. TablesDB permission model
 
-Appwrite TablesDB replaces PostgreSQL and RLS. It is not a one-to-one SQL/RLS translation.
+Appwrite TablesDB uses its own table/row permission and transaction model; do not assume relational SQL or row-level policy semantics.
 
 Design requirements:
 - Enable Row Security on every company-owned table.
@@ -75,7 +75,7 @@ Appwrite table-level and row-level grants are additive. A broad table permission
 
 ## 6. Transactions and Owner integrity
 
-Appwrite TablesDB transactions stage multiple operations and apply them atomically at commit. Appwrite documents conflict detection when affected rows have changed externally. This is not PostgreSQL SELECT FOR UPDATE semantics and must not be described as equivalent.
+Appwrite TablesDB transactions stage multiple operations and apply them atomically at commit. Appwrite documents conflict detection when affected rows have changed externally. This is optimistic conflict detection, not pessimistic row locking, and must not be described as equivalent to a database row lock.
 
 Company creation and initial Owner assignment must be atomic. An active company must retain at least one active Owner; multiple Owners are allowed.
 
@@ -125,7 +125,7 @@ Free projects can pause after seven consecutive days without development activit
 - tests/: unit, integration, permission, transaction and security tests
 - .github/workflows/: CI checks
 
-These are planned boundaries, not evidence that the modules exist. No Supabase directory or migration path is part of the target design. Keep server-only security logic and API keys out of client bundles.
+These are planned boundaries, not evidence that the modules exist. No legacy database-provider directory or migration path is part of the target design. Keep server-only security logic and API keys out of client bundles.
 
 ## 11. Decisions and verification gates before build
 
