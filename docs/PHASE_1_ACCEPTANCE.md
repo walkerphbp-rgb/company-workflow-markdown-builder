@@ -1,6 +1,6 @@
 # Phase 1 Scope and Acceptance Criteria
 
-**Status:** Project-owner-approved Phase 1 scope and RBAC baseline. The technology and core security invariants are approved. This document records the accepted product boundary and the remaining technical design/release gates. It does not authorise implementation, Supabase setup, credentials, deployment or paid services.
+**Status:** Appwrite architecture adaptation — draft for owner review. The approved Phase 1 product scope and Owner/Admin/Member permission baseline are retained. Supabase Auth, PostgreSQL and RLS are removed from the target design. This document does not authorize account creation, project provisioning, service configuration, application implementation, or deployment.
 
 ## 1. Product intent
 
@@ -9,7 +9,6 @@ The wider product concept is to let users create company profiles and organisati
 ## 2. Approved Phase 1 feature scope
 
 Phase 1 includes:
-
 - create, view and edit a company profile;
 - required company name;
 - optional company description;
@@ -17,26 +16,24 @@ Phase 1 includes:
 - authenticated company membership;
 - fixed company-scoped roles: Owner, Admin and Member;
 - invitation-based membership onboarding;
-- role-based permissions specified in section 4;
-- tenant isolation enforced by PostgreSQL RLS;
+- role-based permissions in section 4;
+- tenant isolation through Appwrite TablesDB Row Security/row permissions plus server-side authorization;
 - atomic company creation and initial Owner assignment;
 - transactional protection of the last-Owner invariant.
 
-No other company-context features are included in Phase 1.
-
 ## 3. Explicit Phase 1 exclusions
 
-The following are deferred and must not be implemented in Phase 1:
+Deferred and must not be implemented in Phase 1:
 - departments or teams;
 - organisational roles and responsibilities;
 - company policies;
-- workflow definitions, workflow steps and workflow execution;
+- workflow definitions, workflow steps and execution;
 - workflow approvals, exceptions and escalations;
 - Markdown generation, editing, preview and export;
 - document library and version history;
 - GitHub integration for company, workflow or document content.
 
-No schema tables, UI, APIs or integrations for these deferred capabilities should be added speculatively.
+Do not add schema tables, UI, APIs or integrations for deferred capabilities speculatively.
 
 ## 4. Approved role and permission matrix
 
@@ -46,109 +43,164 @@ All permissions are company-scoped.
 |---|---|---|---|
 | View core company profile | Allow | Allow | Allow |
 | Edit company name, description and industry | Allow | Allow | Deny |
-| Create invitations | Allow | Allow | Deny |
-| Revoke invitations | Allow | Allow | Deny |
-| Change roles, remove members or manage Owners | Owner authority, subject to explicit protected operations and last-Owner invariant | Deny | Deny |
-| Deferred features listed in section 3 | Out of Phase 1 | Out of Phase 1 | Out of Phase 1 |
+| Create Member invitation | Allow | Allow | Deny |
+| Create Admin invitation | Allow | Deny | Deny |
+| Revoke Member invitation | Allow | Allow | Deny |
+| Revoke Admin invitation | Allow | Deny | Deny |
+| Change roles, remove members or manage Owners | Owner authority, only through explicitly protected operations | Deny | Deny |
+| Deferred features in section 3 | Out of Phase 1 | Out of Phase 1 | Out of Phase 1 |
 
-Owner, Admin and Member are application access roles, not organisational job titles. Admin cannot change roles, remove members or manage Owners. Member is read-only for the core profile and cannot manage invitations. The exact Owner operation flows must be specified in the technical design without weakening the approved invariant.
+Owner, Admin and Member are application access roles, not organisational job titles. Admin cannot change roles, remove members or manage Owners. Member is read-only for the core profile and cannot manage invitations.
 
 ## 5. Fixed architecture and security acceptance gates
 
 ### A. Stack and boundaries
 
 - Next.js and TypeScript are the approved application stack.
-- Supabase Auth is the authentication system.
-- PostgreSQL is the database and RLS is the authoritative tenant-isolation control.
-- GitHub Actions is the approved CI platform; a workflow must only be added after required checks and execution context are specified.
-- No unapproved paid service, deployment platform or extra infrastructure is introduced.
+- Appwrite Auth is the sole target authentication provider.
+- Appwrite Cloud TablesDB is the application database.
+- Appwrite Table/Row Security and row permissions, supplemented by server-side checks, enforce tenant access.
+- Backblaze B2 is the separately governed destination for document exports and encrypted database backups.
+- GitHub Actions is the approved CI platform; workflows are added only after checks and execution context are specified.
+- Target operating cost is $0. No upgrade, paid service or overage is approved.
+- Supabase is removed: no Supabase Auth, PostgreSQL, RLS, Supabase client libraries, Supabase migrations or Supabase-specific functions.
 
-### B. Authentication and company context
+### B. Appwrite authentication and company context
 
-- Protected requests require a verified Supabase Auth Bearer JWT.
-- The server derives identity from the verified JWT.
-- `X-Company-Id` is request-scoped tenant selection only.
-- The selected company is validated against the verified user's active membership and approved permission.
-- Pending invitations do not constitute active membership or grant data access.
+- Protected requests require a verified Appwrite Auth session.
+- Server derives identity from the verified session; client-supplied user IDs are ignored/rejected.
+- X-Company-Id is request-scoped company selection only.
+- Selected company is validated against the authenticated user's active membership and role.
+- Pending invitations do not constitute membership or grant data access.
 - Missing/invalid authentication, company context, membership or permission fails closed.
+- API keys are server-only. API-key-authenticated requests can bypass Appwrite resource permissions, so every privileged operation must independently authorize the verified user and selected company.
 
-### C. Database tenant isolation
+### C. TablesDB tenant isolation
 
-- Every company-owned table has a clear tenant relationship.
-- RLS is enabled and policies constrain access using the verified identity mapped through `auth.uid()`.
-- Cross-tenant reads, inserts, updates and deletes are denied by database policies.
-- Updates cannot move records from one tenant to another.
-- Application checks do not substitute for RLS.
-- The approved role matrix is enforced at the database boundary, not only in UI controls.
+- Row Security is enabled for every company-owned table.
+- Access is default-deny.
+- Broad table-level permissions are avoided because table and row permissions are additive.
+- Row permissions are company-scoped and reconciled after membership/role changes.
+- Direct cross-tenant reads and writes are denied.
+- Application checks do not replace TablesDB permissions.
+- Invitation hashes, invitation slots and security-state records are not exposed to ordinary clients.
 
 ### D. Company and Owner integrity
 
 - Company creation and initial Owner assignment are atomic.
 - Multiple Owners are supported.
 - An active company cannot be left without an Owner.
-- Owner removal/demotion uses transactional `SELECT ... FOR UPDATE` protection.
-- Concurrent ownership-change tests demonstrate that the invariant holds.
+- Appwrite transaction conflict handling, not PostgreSQL row-lock semantics, is the basis for the adapted design.
+- Proposed company security-state guard row is updated with ownership mutations.
+- Concurrent last-Owner and ownership-transfer tests must demonstrate the invariant before release.
 
-### E. Membership invitations
+### E. Membership invitations — Gate 2
 
-- Only Owners and Admins may create or revoke invitations.
-- Pending invitations grant no company data access.
-- Acceptance is bound to the authenticated identity and cannot elevate the role through client input.
-- Invitation expiry, email matching, duplicate/re-invitation and race-handling rules are specified before implementation.
+- Seven-day application invitation expiry.
+- Email normalization: trim and lowercase.
+- Acceptance requires authenticated Appwrite user with verified email matching invitation email.
+- Owner may invite Admin or Member; Admin may invite Member only; Member cannot invite.
+- Invitation never grants Owner.
+- At most one pending invitation per company/normalized email.
+- Active members cannot be invited.
+- Re-invitation invalidates the previous pending token and issues a new one.
+- Generate 32 cryptographically random bytes; store SHA-256 hash only.
+- States: PENDING, ACCEPTED, REVOKED, EXPIRED.
+- Acceptance/revocation/expiry and membership creation must use transaction-safe operations.
+- Invitation role comes from the stored record, never client input.
+- Manual delivery is the $0 proposal: display one-time copyable link for inviter to send using an existing email service. Inviter verifies recipient address. Token is in URL fragment, not query string; reject missing/empty/malformed token; clear fragment from browser history after capture; keep token in memory only; do not log raw URL/token or pass token through auth redirects.
+
+Expiry state rule: a row can remain PENDING after expires_at until an authorized operation transitions it to EXPIRED. Acceptance rejects it at or after expires_at regardless of stored status. Re-issuance transitions an expired pending row before replacement.
+
+The Appwrite adaptation proposes a deterministic company/email invitation slot and transactionally updates it with invitation records. Unique-index support and race guarantees remain OPEN — NOT VERIFIED.
 
 ### F. Secure engineering
 
 - No secrets or privileged credentials are committed or exposed to client code.
-- Inputs are validated and database access is parameterised.
-- Security-sensitive data is not written to logs unnecessarily.
-- Automated tests cover authentication failures, membership failures, role permissions, cross-tenant access, invitation handling, onboarding rollback and Owner concurrency.
+- Inputs are validated.
+- Security-sensitive data is not written to logs.
+- Tests cover authentication, role permissions, cross-tenant access, invitation handling, onboarding rollback, permission reconciliation and Owner concurrency.
+- Tests not run are marked NOT RUN, never PASS.
 
 ## 6. Required verification evidence before release
 
-Before a Phase 1 release can be accepted, provide evidence for:
-- successful valid-user authentication and denied invalid-token cases;
-- company-context and membership authorisation;
-- approved Owner/Admin/Member permission outcomes;
-- RLS enforcement for every company-owned table and CRUD operation in scope;
-- negative cross-tenant tests;
-- invitation access denial, acceptance identity binding and role integrity;
+Provide evidence for:
+- valid Appwrite authentication and denied invalid/expired-session cases;
+- company-context and membership authorization;
+- Owner/Admin/Member permission outcomes;
+- TablesDB Row Security enforcement for every company-owned table and CRUD operation in scope;
+- negative cross-tenant tests using direct SDK and application routes;
+- table-level/row-level permission interactions;
+- invitation access denial, verified-email binding, role integrity, expiry and re-invitation;
+- atomic invitation acceptance/revocation and duplicate prevention;
 - atomic company/initial-Owner creation and rollback;
 - multiple-Owner behaviour and concurrent last-Owner protection;
-- all agreed unit and integration tests;
-- GitHub Actions run results for the approved checks;
-- dependency/security review appropriate to the implemented dependencies.
+- permission revocation after membership/role changes;
+- API-key bypass tests and proof no key is exposed to client;
+- agreed unit/integration/security tests;
+- GitHub Actions run results for approved checks;
+- dependency/security review.
 
-A test not run is **NOT RUN**, not PASS. A planned policy or test is not evidence that it exists or works.
+A test not run is NOT RUN, not PASS. Planned policy is not evidence that it exists or works.
 
-## 7. Remaining technical design gates before implementation
+## 7. Adapted technical design and verification gates
 
-The product scope and role matrix are approved. The following technical details still require specification and review:
-1. Exact SQL schema, types, nullability, constraints, indexes and same-tenant relationships.
-2. Invitation data model and lifecycle: expiry, identity/email matching, duplicate handling, acceptance, revocation and race behaviour.
-3. Exact Owner operations, transaction boundaries, lock target/order and concurrency handling.
-4. JWT verification mechanism, issuer/audience validation and server-side Supabase client strategy.
-5. Exact RLS policies, database grants, helper functions and privileged-operation boundaries.
-6. Deletion, retention, backup and restore behaviour. The project owner has approved the design-only policy in `BACKUP_AND_DATA_RETENTION.md`; implementation feasibility and exact operational details remain subject to review.
+The following must be resolved before build approval:
+
+1. Exact TablesDB tables, column types, nullability, indexes and same-tenant relationships.
+2. Invitation data model, deterministic invitation slot, lifecycle and transaction race behaviour.
+3. Exact Owner operations, transaction boundaries, shared guard-row pattern and conflict/retry handling.
+4. Appwrite Auth session verification and request-scoped server SDK strategy.
+5. Exact table/row permissions, Row Security settings, permission reconciliation and privileged API-key boundaries.
+6. Deletion, retention, backup and restore behaviour.
 7. Audit requirements, error handling, rate limiting and acceptance-test/CI definitions.
 
-Team A must review the concrete technical design and record findings before implementation authorisation is requested.
+### Appwrite platform verification — OPEN
 
-### Gate 6 — approved design only
+The following are specifically OPEN — NOT VERIFIED and require an isolated real Appwrite project before implementation:
+- TablesDB unique-index and compound-key behaviour for membership and invitation slots.
+- Simultaneous invitation creation/re-issuance and acceptance/revocation outcomes.
+- Shared security-state guard effectiveness for concurrent last-Owner removal and ownership transfer.
+- Permission reconciliation after role change or membership removal.
+- Transaction rollback, commit conflict and safe retry behaviour.
+- Exact API-key scopes and bypass effects.
 
-The project owner has approved the backup retention, restore objectives, and Phase 1 application data-deletion boundaries recorded in `BACKUP_AND_DATA_RETENTION.md`. This approval is for technical design documentation only. It does not authorise B2 bucket creation, lifecycle configuration, backup jobs or transfer, deletion-feature implementation, Supabase changes, or paid services. The existing B2 files must remain untouched. The dedicated backup bucket is a future design choice, subject to the $0 boundary and separate explicit authorisation. B2 lifecycle deletion remains disabled until backup integrity and restore tests pass; Object Lock is not approved.
+No Appwrite account/project has been created and no real-project tests have been run.
 
-The approved targets are 7 daily plus 4 weekly restore points, no default monthly archive, RPO up to 24 hours, RTO within 1 business day, and quarterly restore tests plus tests after material backup changes. These are design targets, not evidence of an operational backup system or guaranteed service levels. Supabase Free does not include automatic database backups, so a $0-compatible daily export and restore process must be demonstrated before implementation. Phase 1 has no company-deletion feature, no in-app account-deletion feature, and no automatic cascade deletion of company data.
+## 8. Gate 6 — backup and data-retention design
 
-## 8. Explicitly out of scope for this documentation milestone
+Backblaze B2 remains the separate governed store for encrypted backups and document exports. The approved design targets remain:
+- latest 7 daily and 4 weekly restore points;
+- no default monthly archive;
+- encryption before upload;
+- dedicated future backup bucket and separate access/retention policy;
+- lifecycle deletion disabled until backup integrity and restore tests pass;
+- Object Lock not enabled initially;
+- RPO up to 24 hours and RTO within 1 business day;
+- quarterly restore tests and tests after material backup changes.
+
+These are design targets, not an operational backup system or guaranteed service levels. Existing B2 files must remain untouched. The Appwrite database export and restore method, consistency guarantees, encryption/key handling and restore process must be proven before any backup implementation. No B2 bucket, credentials, lifecycle rules, upload jobs or restore process are configured by this design.
+
+## 9. $0 operating-cost and availability boundary
+
+The design targets Appwrite Cloud Free. Published allowances are subject to change and must be rechecked before provisioning. The currently recorded Free plan includes 75,000 monthly active users, 2 GB storage, 5 GB bandwidth, 750,000 executions, one database, one bucket and two functions.
+
+Free projects can pause after seven consecutive days without development activity. Stored data is retained, but the project becomes unavailable until resumed in the Console and background processes stop while paused. Do not assume runtime traffic alone prevents a pause. Treat a pause as service unavailability, not data loss. Do not upgrade automatically. Continuous availability cannot be guaranteed under this Free-tier design.
+
+Backblaze B2's free allowance is limited and usage-dependent. Monitor stored data, download/egress and transaction costs. No paid overage or upgrade is authorized. If the $0 boundary cannot be maintained, stop and request owner direction rather than incur charges.
+
+## 10. Explicitly out of scope for this documentation milestone
 
 - Application source code or UI;
-- database schema migrations or live database changes;
-- Supabase project creation/configuration;
-- credentials, secrets or live database access;
+- Appwrite account/project creation or configuration;
+- TablesDB table/permission creation;
+- database migrations or data changes;
+- API keys, secrets or live service access;
+- Backblaze B2 bucket/configuration or backup transfers;
 - CI workflow implementation or deployment;
 - paid services, upgrades or new infrastructure;
-- departments, teams, organisational roles/responsibilities, policies, workflows, Markdown generation, version history and GitHub integration.
+- deferred product capabilities listed in section 3.
 
-## 9. Authorisation boundary
+## 11. Authorization boundary
 
-Approval of this scope and permission matrix is design approval only. It is not authorisation to implement application code, create migrations, configure Supabase, provision credentials, enable CI workflows, deploy, or incur costs. Each such implementation milestone requires separate explicit authorisation.
+The current authorization permits editing the five specification documents for Appwrite architecture adaptation. It does not authorize account creation, project provisioning, B2 configuration, application code, database/table/permission implementation, credentials, CI implementation, deployment, or paid services. A separate explicit owner authorization is required for each implementation stage.
