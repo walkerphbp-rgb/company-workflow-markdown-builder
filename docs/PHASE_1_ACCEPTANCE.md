@@ -128,10 +128,16 @@ The product scope and role matrix are approved. The following technical details 
 3. Exact Owner operations, transaction boundaries, lock target/order and concurrency handling.
 4. JWT verification mechanism, issuer/audience validation and server-side Supabase client strategy.
 5. Exact RLS policies, database grants, helper functions and privileged-operation boundaries.
-6. Company/user deletion, archival and data-retention behaviour.
+6. Deletion, retention, backup and restore behaviour. The project owner has approved the design-only policy in `BACKUP_AND_DATA_RETENTION.md`; implementation feasibility and exact operational details remain subject to review.
 7. Audit requirements, error handling, rate limiting and acceptance-test/CI definitions.
 
 Team A must review the concrete technical design and record findings before implementation authorisation is requested.
+
+### Gate 6 — approved design only
+
+The project owner has approved the backup retention, restore objectives, and Phase 1 application data-deletion boundaries recorded in `BACKUP_AND_DATA_RETENTION.md`. This approval is for technical design documentation only. It does not authorise B2 bucket creation, lifecycle configuration, backup jobs or transfer, deletion-feature implementation, Supabase changes, or paid services. The existing B2 files must remain untouched. The dedicated backup bucket is a future design choice, subject to the $0 boundary and separate explicit authorisation. B2 lifecycle deletion remains disabled until backup integrity and restore tests pass; Object Lock is not approved.
+
+The approved targets are 7 daily plus 4 weekly restore points, no default monthly archive, RPO up to 24 hours, RTO within 1 business day, and quarterly restore tests plus tests after material backup changes. These are design targets, not evidence of an operational backup system or guaranteed service levels. Supabase Free does not include automatic database backups, so a $0-compatible daily export and restore process must be demonstrated before implementation. Phase 1 has no company-deletion feature, no in-app account-deletion feature, and no automatic cascade deletion of company data.
 
 ## 8. Explicitly out of scope for this documentation milestone
 
