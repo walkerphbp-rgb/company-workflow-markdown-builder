@@ -40,7 +40,7 @@ Approved logical attributes:
 - optional industry;
 - creation and update timestamps.
 
-Company archival/suspension and deletion lifecycle are not part of the approved Phase 1 feature scope and remain a data-retention decision before schema implementation.
+Company archival/suspension and deletion lifecycle are not part of the approved Phase 1 feature scope. The approved design-only boundary is recorded in `BACKUP_AND_DATA_RETENTION.md`: Phase 1 has no company-deletion feature, no in-app account-deletion feature, and no automatic cascade deletion. Detailed retention periods and future deletion workflows remain open before schema implementation.
 
 A company must not be committed unless its initial Owner membership is committed in the same transaction.
 
