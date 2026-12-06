@@ -204,3 +204,32 @@ OPEN — NOT VERIFIED:
 7. Auth identity verification and safe server SDK construction.
 
 No Appwrite project has been created and no real-project test has been run. This document is a logical design only.
+## 11. Required concurrency and integrity test cases
+
+The following cases must be specified in the implementation test plan and executed against an isolated Appwrite test project only after separate explicit owner authorization to create/use that project. Until then, their status is OPEN — NOT VERIFIED; this list is not evidence that tests have run.
+
+### Invitation slot and lifecycle
+- Two simultaneous invitations for the same company and normalized email: at most one active PENDING invitation/slot may commit.
+- Invitations for different companies with the same normalized email: each company remains independently scoped.
+- Reissue while the previous invitation is PENDING and unexpired: the old token becomes unusable and only the replacement remains active.
+- Reissue at or after expiry: the old record is transitioned appropriately before the replacement is committed.
+- Acceptance immediately before expiry and at/after expiry: only an acceptance strictly before expires_at may succeed.
+- Two simultaneous acceptances of one token: at most one membership and one ACCEPTED transition may commit.
+- Acceptance racing revocation: exactly one terminal outcome may win; no membership may be created from a revoked invitation.
+- Concurrent reissue racing acceptance/revocation: the final invitation slot and invitation states must be consistent.
+- Duplicate membership creation: no second active membership for the same company/user may commit.
+- Injected failure between staged invitation and membership operations: the transaction must roll back without a partial accepted invitation or orphan membership.
+- Retried requests after timeout/unknown commit result: idempotency and re-read logic must prevent duplicate membership or token reuse.
+
+### Company creation and Owner integrity
+- Failure during initial Owner membership creation: company creation must not leave an ownerless active company.
+- Two concurrent attempts to remove/demote the last Owner: neither may leave the company without an active Owner.
+- Concurrent ownership transfers: the final committed state must retain at least one active Owner and must not authorize from stale Owner counts.
+- Conflict/retry path: every retry re-reads membership and guard state and rechecks caller authority and the invariant; retries are bounded.
+- Simulated rollback or failed commit: no partial membership/guard mutation may be treated as success.
+
+For every case, record the test setup, competing operations, expected result, observed result, transaction/row identifiers with secrets removed, and whether rollback/retry occurred. A test not run is NOT RUN, never PASS.
+
+### Separate authorization gate
+
+Creating or using an Appwrite account/project for these tests is outside this documentation authorization. Obtain separate explicit owner authorization first. Do not use production credentials or production data.
