@@ -1,99 +1,145 @@
 # Phase 1 Architecture
 
-**Status:** Design baseline for project-owner review. This document describes the approved stack and security invariants; unresolved implementation choices are explicitly listed. It does not authorise application implementation, Supabase project setup, credentials, deployment, or paid services.
+**Status:** Appwrite architecture adaptation — design draft for owner review. This document replaces the former Supabase/PostgreSQL architecture. It does not authorise account creation, project provisioning, repository changes beyond this approved documentation task, application implementation, service configuration, credentials, deployment, or paid services.
 
 ## 1. Product boundary
 
-The intended product is a multi-tenant Company Profiles & Workflow-to-Markdown Builder. The broader product concept includes company profiles and organisational context (departments/teams, roles/responsibilities, policies), workflow definitions (steps, responsibilities, approvals, inputs/outputs, exceptions/escalations), Markdown authoring and export, a document library/version history, and optional GitHub integration.
+The product is a multi-tenant Company Profiles & Workflow-to-Markdown Builder. The wider concept includes company profiles and organisational context, workflow definitions, Markdown authoring/export, a document library/version history, and optional GitHub integration.
 
-**Phase 1 boundary:** workflows, Markdown generation, document versioning/library, and GitHub integration are deferred. Phase 1 must not implement these deferred capabilities. The Phase 1 company-profile feature set and acceptance detail are recorded in the project-owner-approved `PHASE_1_ACCEPTANCE.md`.
+**Phase 1 only:** secure company profiles, authenticated company membership, Owner/Admin/Member roles, invitation onboarding, tenant isolation, and Owner integrity safeguards. Departments, teams, organisational roles/responsibilities, policies, workflows, Markdown generation, document library/version history, and GitHub integration remain deferred.
 
-## 2. Approved technology baseline
+## 2. Approved target architecture
 
-| Concern | Approved choice |
+| Concern | Approved design |
 |---|---|
 | Web application | Next.js |
 | Language | TypeScript |
-| Authentication | Supabase Auth |
-| Database | PostgreSQL |
-| Database authorisation | PostgreSQL Row-Level Security (RLS) |
-| CI platform | GitHub Actions |
+| Authentication | Appwrite Auth |
+| Application database | Appwrite Cloud TablesDB |
+| Database access control | TablesDB table permissions and row permissions, with Row Security enabled |
+| Server-side operations | Next.js server routes/server-only modules; narrowly scoped Appwrite server SDK operations |
+| File exports and governed backups | Backblaze B2, separate from Appwrite database/file storage |
+| CI | GitHub Actions |
+| Cost boundary | $0 operating-cost target; no upgrades or paid services |
 
-No application hosting provider, deployment topology, paid service, additional framework, UI library, ORM, queue, runtime storage service, or external integration is approved by this baseline. The separately approved B2 backup concept is design-only and is not an application runtime storage approval.
+Supabase is removed from the target architecture. Do not retain Supabase Auth, PostgreSQL, RLS, Supabase client libraries, Supabase migrations, or Supabase-specific functions in new design or implementation work.
 
-## 3. Request and identity model
+Netlify Free is not an approved hosting decision in this document. Hosting and deployment topology remain open and require separate review. Appwrite Cloud Free has usage limits and inactivity-pause behaviour described below.
 
-An authenticated request carries:
-- a Supabase Auth Bearer access token;
-- an `X-Company-Id` header identifying the company context requested for that operation.
+## 3. Authentication and request identity
 
-The server must verify the JWT before trusting the caller's identity. The company header is untrusted request input: it selects context but does not prove membership, role, or permission. The server must establish that the verified user belongs to the selected company and has the permission required for the operation.
+Appwrite Auth is the sole planned authentication system. Protected server requests must validate the caller's Appwrite session using a server-side, request-scoped Appwrite client and obtain the authenticated Appwrite user ID from the verified session context.
 
-The database authorisation design maps the verified Supabase identity through PostgreSQL `auth.uid()`. A client-supplied user identifier must never replace the verified identity.
+Requirements:
+- Never accept a client-supplied user ID as proof of identity.
+- Require email verification where the operation depends on verified email, including invitation acceptance.
+- Do not create a parallel password store.
+- Do not use a shared mutable user-session client across concurrent requests.
+- Keep Appwrite API keys server-side only. Never expose them in browser bundles, public environment variables, source control, logs, error responses, or generated documents.
+- Prefer user-session/JWT-scoped access for ordinary user operations.
+- Any privileged server operation must have a narrow purpose, server-side authorization checks, and explicit audit/error handling.
 
-The server-side JWT verification mechanism, Supabase client construction, session refresh handling, error response format, and trusted database connection pattern remain technical design gates to be resolved before coding.
+Appwrite API-key-authenticated server requests can bypass normal resource permissions. They must therefore be treated as privileged operations, not as a general replacement for user-scoped access. Exact SDK verification calls, session/JWT handling, issuer/audience expectations where applicable, and server-client construction remain open verification items before implementation.
 
-## 4. Tenant and database boundary
+## 4. Company context and tenant isolation
 
-- Every company-owned record must be associated with an explicit `company_id`.
-- PostgreSQL RLS is the authoritative tenant-isolation control.
-- Application-level tenant filters and membership checks are additional safeguards; they do not replace RLS.
-- RLS policies must bind access to the verified identity represented by `auth.uid()` and the user's membership/role in the row's company.
-- Missing, invalid, or unverified identity and invalid company context fail closed.
-- Privileged/service-role credentials must never be exposed to browser code or committed to the repository. Any privileged server-side use requires a narrowly scoped, documented justification and owner review.
+The request header X-Company-Id remains a request-scoped company selector only. It is untrusted input and never proves membership, role, or permission.
 
-Exact policy expressions, grants, database roles, and whether access uses a user-scoped Supabase client or a narrowly controlled server-side pattern remain open design details. They must be resolved before migrations or application code are written.
+For each protected company-scoped request:
+1. Validate the Appwrite user session server-side.
+2. Derive the authenticated Appwrite user ID from the verified session.
+3. Validate the X-Company-Id value and load the requested company context.
+4. Retrieve the caller's membership for that company.
+5. Reject absent, inactive, or ambiguous membership.
+6. Obtain the role from the authoritative membership record, not from request input.
+7. Authorize the requested action against the approved RBAC matrix.
+8. Perform the operation using a user-scoped permission-preserving path where possible; use privileged server access only for narrowly defined operations with equivalent explicit checks.
 
-## 5. Company creation and Owner invariants
+Never silently select a default company or reuse company context from another request. Context must not leak across concurrent requests.
 
-Company creation and assignment of its initial Owner must be atomic. The transaction must not leave a committed company without its initial Owner.
+## 5. TablesDB permission model
 
-A company may have multiple Owners. An operation that could remove or demote an Owner must preserve at least one Owner. The approved protection is transactional row locking using `SELECT ... FOR UPDATE`, with the company/membership rows and lock ordering defined in the detailed database design. A pre-transaction application check alone is insufficient.
+Appwrite TablesDB replaces PostgreSQL and RLS. It is not a one-to-one SQL/RLS translation.
 
-The transaction boundary, function/RPC implementation, lock target, retry behaviour, and database constraints are not yet selected. The implementation design must prove correctness under concurrent requests and rollback.
+Design requirements:
+- Enable Row Security on every company-owned table.
+- Use default-deny access.
+- Avoid broad table-level grants that unintentionally grant access to all rows.
+- Use company-scoped row permissions for authorized access.
+- Do not grant public/anyone access to company records.
+- Keep invitation token hashes and sensitive security state inaccessible to ordinary clients.
+- Independently check membership and role in server operations.
+- Reconcile row permissions whenever membership is created, deactivated, or changes role.
 
-## 6. Logical application boundaries
+Appwrite table-level and row-level grants are additive. A broad table permission can therefore undermine intended row restrictions. The exact permission expressions, SDK operations, role mapping, and permission-reconciliation strategy must be verified before implementation.
 
-The intended repository layout separates:
-- `src/app/`: Next.js route and page composition;
-- `src/components/`: reusable presentation components;
-- `src/lib/auth/`: server-side authentication and identity helpers;
-- `src/lib/db/`: database access and tenant-aware operations;
-- `src/types/`: shared TypeScript types;
-- `supabase/migrations/`: versioned database changes;
-- `tests/`: unit, integration, and security tests;
-- `.github/workflows/`: CI checks.
+## 6. Transactions and Owner integrity
 
-These are planned boundaries, not evidence that these modules or workflows exist. Keep server-only security logic out of client bundles.
+Appwrite TablesDB transactions stage multiple operations and apply them atomically at commit. Appwrite documents conflict detection when affected rows have changed externally. This is not PostgreSQL SELECT FOR UPDATE semantics and must not be described as equivalent.
 
-## 7. Security and quality requirements
+Company creation and initial Owner assignment must be atomic. An active company must retain at least one active Owner; multiple Owners are allowed.
 
-- Verify authentication server-side on every protected request.
-- Authorise the verified user against the selected company and required role.
-- Enforce tenant access again at the database RLS boundary.
-- Validate untrusted inputs; use parameterised database access.
-- Do not log tokens, secrets, or unnecessary sensitive company data.
-- Test unauthorised access, cross-tenant reads/writes, invalid tokens, and Owner concurrency/rollback.
-- Keep dependencies minimal; justify any addition.
-- Report checks as passed only when executed and evidenced.
+The adapted design proposes a company-scoped security-state guard row. Every operation that can remove, demote, or transfer ownership must update this shared row in the same transaction as the membership changes. This is a concurrency-control hypothesis, not a verified guarantee. The exact transaction read/write pattern, conflict behaviour, retry-and-revalidation logic, and rollback behaviour require real-project tests before implementation approval.
 
-## 8. Deferred capabilities
+## 7. Invitation lifecycle
 
-The following are outside Phase 1 and require their own approved scope and acceptance criteria:
-1. Workflow builder, including steps, inputs/outputs, approvals, exceptions, and escalations.
-2. Markdown document generation, editing, preview, and export.
-3. Document library and version history.
-4. Optional GitHub integration for generated documents or workflows.
+The approved Gate 2 rules are retained and adapted to TablesDB:
+- Seven-day expiry.
+- Email normalization by trimming and lowercasing.
+- Acceptance requires an authenticated Appwrite user with verified email matching the stored normalized invitation email.
+- Owner may invite Admin or Member; Admin may invite Member only; Member cannot invite.
+- Invitations cannot grant Owner.
+- One active pending invitation per company and normalized email.
+- Re-invitation invalidates the previous pending invitation and creates a new token.
+- Tokens contain 32 cryptographically random bytes; only SHA-256 token hashes are stored.
+- States: PENDING, ACCEPTED, REVOKED, EXPIRED.
+- Acceptance and revocation update shared invitation state transactionally; races must be tested.
+- Membership uniqueness prevents duplicate company/user memberships.
 
-## 9. Decisions required before implementation
+Manual delivery is the proposed $0 path: display a copyable link once for the inviter to send using an existing email service. Use a URL fragment, not a query parameter; reject missing/empty/malformed tokens; remove the fragment from browser history after capturing it; keep the token in memory only; never log or persist the raw token. If authentication is required first, ask the recipient to reopen the original link after sign-in rather than carrying the token through authentication redirects. The inviter must verify the recipient address before sending.
 
-The project owner has approved the Phase 1 profile fields, Owner/Admin/Member permission matrix, and Phase 1 acceptance boundary in `PHASE_1_ACCEPTANCE.md`. The seven technical design gates remain subject to detailed specification and Team A review before any implementation decision:
-- exact SQL schema, constraints, indexes, and same-tenant relationships;
-- invitation data model and lifecycle, including expiry, identity/email matching, duplicate handling, acceptance, revocation, and race behaviour;
-- Owner operations, transaction boundaries, lock target/order, and concurrency handling;
-- JWT verification and server-side Supabase client strategy;
-- exact RLS policies, grants, helper functions, and privileged-operation boundaries;
-- deletion, retention, backup, and restore policy, with the approved design-only decisions recorded in `BACKUP_AND_DATA_RETENTION.md`;
-- audit requirements, error handling, rate limiting, and acceptance-test/CI definitions.
+Detailed adapted fields, slot design, permissions, and test requirements are in DATA_MODEL.md, TENANT_ISOLATION.md, RBAC.md, and PHASE_1_ACCEPTANCE.md.
 
-No unresolved item may be silently filled by an agent or implementation contributor.
+## 8. Backblaze B2 storage and backup separation
+
+Backblaze B2 is the separately governed destination for document exports and encrypted database backups. Appwrite's own database/file storage is not the governed backup archive.
+
+The previously approved design targets remain: latest 7 daily and 4 weekly backups, no default monthly archive, encryption before upload, a dedicated future backup bucket and separate access/retention policy, lifecycle deletion disabled until integrity and restore tests pass, Object Lock not enabled initially, RPO up to 24 hours, RTO within 1 business day, and quarterly restore tests plus tests after material backup changes.
+
+These are design targets, not an operational backup system or guaranteed service levels. Existing B2 files must remain untouched. No B2 bucket, credentials, lifecycle rules, upload jobs, or restore process may be configured under this documentation authorization.
+
+## 9. Appwrite Free-tier operating constraint
+
+The design targets Appwrite Cloud Free. Published Free-tier allowances are subject to change and must be rechecked before provisioning. The currently recorded plan includes 75,000 monthly active users, 2 GB storage, 5 GB bandwidth, 750,000 executions, one database, one bucket, and two functions.
+
+Free projects can pause after seven consecutive days without development activity. Stored data is retained, but the project becomes unavailable until resumed through the Appwrite Console; background processes stop while paused. Do not assume runtime traffic alone prevents a pause. A pause must be treated as service unavailability, not data loss. Do not upgrade automatically to avoid a pause. Continuous production availability cannot be guaranteed under this Free-tier design.
+
+## 10. Planned logical repository boundaries
+
+- src/app/: Next.js route and page composition
+- src/components/: reusable presentation components
+- src/lib/auth/: server-side Appwrite authentication and identity helpers
+- src/lib/appwrite/: server/client SDK construction and TablesDB access
+- src/lib/tenancy/: request-scoped company context and membership checks
+- src/types/: shared TypeScript types
+- tests/: unit, integration, permission, transaction and security tests
+- .github/workflows/: CI checks
+
+These are planned boundaries, not evidence that the modules exist. No Supabase directory or migration path is part of the target design. Keep server-only security logic and API keys out of client bundles.
+
+## 11. Decisions and verification gates before build
+
+The following remain OPEN — NOT VERIFIED:
+1. TablesDB unique-index behaviour for the exact membership and invitation-slot keys.
+2. Whether invitation-slot and invitation-record updates provide the required duplicate, expiry, acceptance/revocation and re-invitation race guarantees.
+3. Whether a shared company security-state guard reliably protects last-Owner removal, demotion and ownership transfer under concurrent transactions.
+4. How row permissions are safely reconciled after membership and role changes, including avoiding stale grants.
+5. Exact Appwrite Auth session verification and request-scoped SDK pattern.
+6. Exact table/row permission definitions and server-side privileged-operation boundaries.
+7. Real-project transaction rollback, conflict and retry behaviour.
+
+These must be tested against an isolated real Appwrite project before implementation is authorized. No test is claimed as run.
+
+## 12. Explicit authorization boundary
+
+This document is design-only. The current authorization covers editing the five repository specification documents only. It does not authorize Appwrite account/project creation, B2 configuration, secrets, application code, schema/migration implementation, permission/function configuration, CI implementation, deployment, or paid services.
