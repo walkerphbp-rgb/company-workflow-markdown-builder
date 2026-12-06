@@ -1,6 +1,6 @@
 # Role-Based Access Control (RBAC)
 
-**Status:** Appwrite RBAC design adaptation — draft for owner review. The Owner/Admin/Member product permission baseline remains unchanged. This document replaces Supabase identity and PostgreSQL RLS references with Appwrite Auth, TablesDB permissions and server-side authorization.
+**Status:** Appwrite RBAC design adaptation — draft for owner review. The Owner/Admin/Member product permission baseline remains unchanged. This document defines Appwrite Auth, TablesDB permissions and server-side authorization.
 
 ## 1. Scope and evaluation principles
 
@@ -47,7 +47,7 @@ Appwrite API-key-authenticated server requests can bypass resource permissions. 
 
 ## 4. TablesDB permission enforcement
 
-Appwrite TablesDB permissions replace PostgreSQL RLS. They are not the same policy mechanism.
+Appwrite TablesDB permissions are its own policy mechanism and are not interchangeable with SQL row-level security.
 
 Requirements:
 - Enable Row Security on every company-owned table.
