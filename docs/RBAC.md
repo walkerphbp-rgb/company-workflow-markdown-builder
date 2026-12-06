@@ -43,7 +43,7 @@ Before implementation, the project owner must decide:
 For each protected action:
 1. Verify the Supabase JWT server-side.
 2. Derive the user identity from the verified token and database `auth.uid()`.
-3. validate the requested company context.
+3. Validate the requested company context.
 4. Load/check membership for that identity and company.
 5. Check the approved permission for the requested action.
 6. Execute through a database path protected by RLS.
