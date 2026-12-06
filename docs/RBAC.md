@@ -1,6 +1,6 @@
 # Role-Based Access Control (RBAC)
 
-**Status:** Role and permission design baseline. The Owner rules below are approved. Other role names, capabilities, and the complete permission matrix remain unresolved and must not be invented during implementation.
+**Status:** Revised Phase 1 role baseline. Owner invariants are approved. Owner, Admin, and Member are the proposed fixed application roles for Phase 1; the Admin and Member permission matrix remains a required owner decision before implementation.
 
 ## 1. Scope
 
@@ -79,14 +79,14 @@ A transaction changing an Owner membership must lock the relevant state using `S
 | Concurrent changes would remove all Owners | At least one transaction must fail; invariant preserved |
 | RLS policy does not authorise row/action | Deny, even if application check is bypassed |
 
-Non-Owner test rows cannot be completed until role definitions and permissions are approved.
+Non-Owner test rows must be completed from the final approved permission matrix before implementation.
 
 ## 7. Decisions required before implementation
 
-The project owner must approve a complete role/permission matrix and membership lifecycle. That matrix must identify, at minimum, who can:
+The project owner must approve the proposed role/permission matrix and invitation-based membership lifecycle. That matrix must identify, at minimum, who can:
 - view and edit company profile information;
 - manage departments/teams, organisational roles, responsibilities, and policies (if in Phase 1);
-- invite and manage members;
+- create, send, revoke, and manage invitations; accept invitations; and manage active members;
 - assign, change, or remove Owners;
 - access any future workflow or document capabilities.
 
