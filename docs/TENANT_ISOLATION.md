@@ -182,3 +182,35 @@ A real isolated Appwrite project is required to verify platform behaviour before
 ## 12. Explicit boundary
 
 This is a design document. No Appwrite account/project creation, permission configuration, API keys, B2 configuration, application code, database/table creation, or deployment is authorized by this document update.
+## 13. Explicit role-to-access and permission reconciliation contract
+
+The following is the intended logical mapping, not a claim that the exact Appwrite permission syntax or grant limits have been verified.
+
+| Resource/operation | Owner | Admin | Member |
+|---|---|---|---|
+| Company profile read | Allow | Allow | Allow |
+| Company profile update | Allow | Allow | Deny |
+| Create Member invitation | Allow | Allow | Deny |
+| Create Admin invitation | Allow | Deny | Deny |
+| Revoke Member invitation | Allow | Allow | Deny |
+| Revoke Admin invitation | Allow | Deny | Deny |
+| Membership role changes/removal/Owner management | Protected Owner-only operation | Deny | Deny |
+| Invitation token hashes, invitation slots, security-state records | No ordinary direct client access; narrowly mediated server access only | Same | Same |
+
+For each request, the server-side role/action check is mandatory even when a TablesDB row permission appears to allow the operation. Conversely, an application-level allow must not override a TablesDB denial on a user-scoped path. Privileged API-key paths require independent authorization because API-key access can bypass resource permissions.
+
+Permission reconciliation requirements:
+1. Define the complete row/table grants for each resource and role before implementation.
+2. On role change or membership removal, identify every affected row/grant, not only the membership row.
+3. Remove obsolete grants before treating the access change as complete.
+4. If a multi-row permission update partially fails, fail closed for the affected operation, record a safe audit event, and run a defined reconciliation/recovery process before restoring access.
+5. Verify both application-route access and direct client SDK access after each change.
+6. Ensure table-level grants do not reintroduce access that row-level grants were intended to restrict.
+
+Required negative tests include direct SDK reads/writes for a non-member, Member profile update, Admin role change/removal, former-member access after removal, Admin access after downgrade to Member, and cross-company identifier substitution. Required positive tests confirm remaining authorized members retain only their intended access.
+
+The exact permission definitions, update ordering, partial-failure recovery and revocation behaviour remain OPEN — NOT VERIFIED.
+
+## 14. Separate test-project authorization
+
+A real isolated Appwrite project is required for empirical platform verification, but its creation or use is not authorized by this document or by the documentation amendment. Obtain separate explicit owner authorization before creating or using any Appwrite test account/project. Until then, all platform-specific permission, SDK and transaction outcomes remain OPEN — NOT VERIFIED.
