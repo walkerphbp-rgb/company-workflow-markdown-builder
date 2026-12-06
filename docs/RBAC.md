@@ -151,3 +151,47 @@ These are required outcomes, not evidence of test execution.
 - Audit events, safe error responses and rate limits.
 
 A real isolated Appwrite project must be used for platform-specific permission and concurrency tests before build authorization. No such project has been created and no tests have been run.
+## 10. Role-to-enforcement mapping and permission-change controls
+
+This table describes the intended logical mapping. It deliberately does not prescribe unverified Appwrite permission strings, team membership semantics or grant limits.
+
+| Role | Server-side authorization | Intended TablesDB access boundary |
+|---|---|---|
+| Owner | Verified identity + active company membership + stored Owner role + explicit operation check | Company profile read/write; invitation operations within Owner limits; protected ownership operations only through trusted server mediation |
+| Admin | Verified identity + active company membership + stored Admin role + explicit operation check | Company profile read/write; Member invitation operations only |
+| Member | Verified identity + active company membership + stored Member role + explicit operation check | Company profile read only |
+| No membership / inactive membership | Deny | No company-row access |
+| Pending invitee | Not membership; acceptance endpoint only after verified-email and token checks | No company-data access |
+| Removed/downgraded member | Re-evaluate current membership and role on every request | All obsolete row grants must be revoked/reconciled |
+
+For all roles:
+- The server obtains identity from the verified Appwrite session, never client input.
+- X-Company-Id is validated against that identity's active membership on every protected request.
+- Server-side role checks are mandatory even when a row permission grants access.
+- User-scoped requests must still satisfy TablesDB permissions.
+- Privileged API-key requests require independent server-side authorization because API-key access can bypass resource permissions.
+- Sensitive invitation and security-state rows are not directly exposed to ordinary clients.
+
+Permission reconciliation must account for every affected company row and any table-level grant. A membership-row change alone is not proof that other row permissions have changed. If reconciliation fails partway, fail closed for the affected operation, record a safe audit event, and complete a defined repair/reconciliation step before restoring access. Exact Appwrite implementation remains OPEN — NOT VERIFIED.
+
+## 11. Expanded concurrency acceptance cases
+
+Before release, the test plan must include:
+- simultaneous creation of two invitations for the same company/normalized email;
+- reissue racing acceptance and reissue racing revocation;
+- two concurrent acceptances of one invitation;
+- acceptance at the expiry boundary;
+- injected failure during invitation acceptance to verify atomic rollback of both invitation and membership;
+- duplicate membership creation attempts;
+- company creation failure before initial Owner membership commits;
+- concurrent last-Owner removal/demotion;
+- concurrent ownership transfers;
+- conflict followed by re-read, full re-authorization and bounded retry;
+- permission reconciliation after Owner-to-Admin and Admin-to-Member changes and after membership removal;
+- direct SDK attempts before and after permission reconciliation.
+
+Each test must record expected and observed outcomes without exposing tokens, credentials or other secrets. A test not run is NOT RUN, never PASS.
+
+## 12. Separate test-project authorization
+
+An isolated Appwrite test project is required for platform-specific verification, but creating or using an Appwrite account/project requires separate explicit owner authorization. This documentation amendment does not grant that authorization. Until it is separately granted, all platform guarantees remain OPEN — NOT VERIFIED.
