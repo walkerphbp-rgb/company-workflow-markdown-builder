@@ -204,3 +204,44 @@ Backblaze B2's free allowance is limited and usage-dependent. Monitor stored dat
 ## 11. Authorization boundary
 
 The current authorization permits editing the five specification documents for Appwrite architecture adaptation. It does not authorize account creation, project provisioning, B2 configuration, application code, database/table/permission implementation, credentials, CI implementation, deployment, or paid services. A separate explicit owner authorization is required for each implementation stage.
+## 12. Expanded Appwrite verification and concurrency acceptance
+
+All tests below are required before release. They are test specifications only; none is represented as executed. Platform-specific tests require an isolated Appwrite test project, which may be created or used only after separate explicit owner authorization.
+
+### Authentication, tenant and permission tests
+- Verify server-side Appwrite session validation for valid, missing, malformed, expired and invalid sessions.
+- Verify the caller identity is derived from the verified session, not a supplied user ID or role.
+- Verify X-Company-Id is checked against the caller's active membership on every protected operation.
+- Verify cross-company reads and writes fail through both application routes and direct client SDK calls.
+- Verify table-level and row-level grants together do not widen access unexpectedly.
+- Verify Owner, Admin and Member positive and negative operations against the role matrix.
+- Verify role downgrade and membership removal revoke all obsolete row permissions, including when a multi-row reconciliation operation fails partway.
+- Verify a privileged API-key operation independently authorizes the verified caller and selected company; verify no key is exposed to client assets, repository, logs or error responses.
+- Verify invitation hashes, invitation slots and security-state records are not exposed to ordinary clients.
+
+### Invitation and transaction race tests
+- Two simultaneous invitation creations for the same company/normalized email result in at most one active PENDING invitation.
+- Concurrent reissue, acceptance and revocation produce one consistent terminal state; a revoked or superseded token cannot create membership.
+- Two simultaneous acceptances of one token produce at most one membership.
+- Acceptance before expires_at may succeed; acceptance at or after expires_at is rejected.
+- An injected failure during acceptance rolls back both invitation-state and membership changes.
+- Duplicate membership creation is rejected safely.
+- Unknown commit/timeout outcomes are re-read and handled idempotently; no blind stale-transaction retry is allowed.
+
+### Company creation and Owner concurrency tests
+- Failure during company creation/initial Owner assignment does not leave an active ownerless company.
+- Concurrent last-Owner removal or demotion cannot leave zero active Owners.
+- Concurrent ownership transfers cannot leave zero active Owners or use stale Owner counts.
+- On conflict, the operation re-reads current state, rechecks authority and invariant, and performs only a bounded retry.
+- Failed commits/rollback leave no partial membership or security-state mutation.
+
+### Evidence record
+For each test, retain the test case identifier, isolated test setup, expected result, observed result, pass/fail/not-run status, and relevant sanitized transaction/row references. Do not record raw invitation tokens, API keys, session secrets or personal data unnecessarily. A test not run is NOT RUN, never PASS.
+
+## 13. Separate Appwrite test-project authorization gate
+
+The test project required for empirical Appwrite verification is not authorized by this documentation amendment. Creating or using an Appwrite account/project requires separate explicit owner authorization before any provisioning or test access. Until that authorization is granted and tests are actually run, platform-specific transaction, permission, session and concurrency guarantees remain OPEN — NOT VERIFIED.
+
+## 14. Cost and availability verification clarification
+
+Before any future provisioning, recheck the then-current Appwrite Free quotas, inactivity pause/restore behaviour, and Backblaze B2 storage, transaction and download/egress limits against the actual planned workload. Do not assume that the B2 free allowance covers the proposed backup/export volume. No paid overage or upgrade is permitted under the $0 target. If projected or actual usage would incur a charge, stop and request owner direction; do not automatically upgrade or continue paid usage.
