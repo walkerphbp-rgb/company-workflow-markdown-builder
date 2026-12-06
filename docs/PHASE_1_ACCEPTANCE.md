@@ -1,6 +1,6 @@
 # Phase 1 Scope and Acceptance Criteria
 
-**Status:** Appwrite architecture adaptation — draft for owner review. The approved Phase 1 product scope and Owner/Admin/Member permission baseline are retained. Supabase Auth, PostgreSQL and RLS are removed from the target design. This document does not authorize account creation, project provisioning, service configuration, application implementation, or deployment.
+**Status:** Appwrite architecture adaptation — draft for owner review. The approved Phase 1 product scope and Owner/Admin/Member permission baseline are retained. The target design uses Appwrite Auth and TablesDB exclusively. This document does not authorize account creation, project provisioning, service configuration, application implementation, or deployment.
 
 ## 1. Product intent
 
@@ -63,7 +63,7 @@ Owner, Admin and Member are application access roles, not organisational job tit
 - Backblaze B2 is the separately governed destination for document exports and encrypted database backups.
 - GitHub Actions is the approved CI platform; workflows are added only after checks and execution context are specified.
 - Target operating cost is $0. No upgrade, paid service or overage is approved.
-- Supabase is removed: no Supabase Auth, PostgreSQL, RLS, Supabase client libraries, Supabase migrations or Supabase-specific functions.
+- Use Appwrite Auth and TablesDB only; do not add another authentication provider, database, or provider-specific client/migration layer.
 
 ### B. Appwrite authentication and company context
 
@@ -90,7 +90,7 @@ Owner, Admin and Member are application access roles, not organisational job tit
 - Company creation and initial Owner assignment are atomic.
 - Multiple Owners are supported.
 - An active company cannot be left without an Owner.
-- Appwrite transaction conflict handling, not PostgreSQL row-lock semantics, is the basis for the adapted design.
+- Appwrite transaction conflict handling, not pessimistic database row locking, is the basis for the adapted design.
 - Proposed company security-state guard row is updated with ownership mutations.
 - Concurrent last-Owner and ownership-transfer tests must demonstrate the invariant before release.
 
