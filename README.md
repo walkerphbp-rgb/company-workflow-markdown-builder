@@ -54,6 +54,7 @@ The planned design documents are:
 - `docs/TENANT_ISOLATION.md`
 - `docs/RBAC.md`
 - `docs/PHASE_1_ACCEPTANCE.md`
+- `docs/BACKUP_AND_DATA_RETENTION.md`
 
 These documents must be reviewed against the approved architecture before feature implementation. Their absence is not permission to infer or silently expand requirements.
 
