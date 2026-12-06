@@ -1,6 +1,6 @@
 # Tenant Isolation and Authentication Security
 
-**Status:** Appwrite security design adaptation — draft for owner review. This replaces the former Supabase JWT/PostgreSQL RLS design. It is not executable permission configuration or implementation authorization.
+**Status:** Appwrite security design adaptation — draft for owner review. This defines the Appwrite Auth and TablesDB security design. It is not executable permission configuration or implementation authorization.
 
 ## 1. Security objective and Phase 1 boundary
 
@@ -47,7 +47,7 @@ Reject missing or malformed company context where required. Never silently fall 
 
 ## 4. TablesDB Row Security and permissions
 
-Appwrite TablesDB replaces PostgreSQL RLS. Its model is table permissions plus row permissions with Row Security enabled. These controls are not SQL RLS and must not be documented as equivalent.
+Appwrite TablesDB uses table permissions plus row permissions with Row Security enabled. These controls are not SQL policies and must not be documented as equivalent to a different database's row-level security model.
 
 Required controls:
 - Enable Row Security on every company-owned table.
@@ -119,7 +119,7 @@ Company creation and initial Owner assignment must commit atomically or both rol
 
 Multiple Owners are allowed. An active company must always retain at least one Owner.
 
-Appwrite does not use PostgreSQL SELECT FOR UPDATE semantics. Proposed design uses a company-scoped security-state guard row that every Owner-changing transaction updates alongside membership records. The commit-conflict and retry model must be verified against a real Appwrite project.
+Appwrite does not provide pessimistic SQL row-lock semantics. Proposed design uses a company-scoped security-state guard row that every Owner-changing transaction updates alongside membership records. The commit-conflict and retry model must be verified against a real Appwrite project.
 
 Every Owner operation must:
 1. Authenticate the caller.
