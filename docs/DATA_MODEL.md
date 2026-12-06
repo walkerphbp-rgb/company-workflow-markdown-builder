@@ -23,9 +23,8 @@ Candidate attributes requiring confirmation:
 - required company name;
 - optional company description;
 - optional industry;
-- creation and update timestamps.
 - creation and update timestamps;
-- lifecycle status, if company suspension or archival is in Phase 1.
+- lifecycle status, if company suspension or archival is later approved.
 
 A company must not be committed unless its initial Owner membership is committed in the same transaction.
 
