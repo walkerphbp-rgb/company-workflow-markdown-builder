@@ -1,6 +1,6 @@
 # Phase 1 Logical Data Model
 
-**Status:** Appwrite TablesDB design adaptation — draft for owner review. This replaces the former Supabase/PostgreSQL logical model. It is not an executable schema, table-creation instruction, or implementation authorization.
+**Status:** Appwrite TablesDB design adaptation — draft for owner review. This defines the Appwrite TablesDB logical model. It is not an executable schema, table-creation instruction, or implementation authorization.
 
 ## 1. Modelling principles
 
@@ -11,7 +11,7 @@
 5. Owner membership is explicit; multiple Owners are permitted.
 6. Appwrite TablesDB Row Security and row permissions are the data-access layer, supplemented by mandatory server-side membership and role checks.
 7. X-Company-Id is request-scoped context selection only; it never grants access.
-8. Appwrite TablesDB is not PostgreSQL. SQL types, foreign keys, partial indexes, RLS policies, triggers, and SELECT FOR UPDATE must not be assumed to exist or behave identically.
+8. Appwrite TablesDB has a distinct data and permission model. SQL types, foreign keys, partial indexes, database policies, triggers, and row-lock semantics must not be assumed to exist or behave identically.
 
 ## 2. Phase 1 product scope
 
@@ -86,7 +86,7 @@ Proposed concurrency helper representing the single active invitation slot for a
 
 Use a deterministic, collision-resistant row ID derived from company ID plus normalized email, or another design with equivalent uniqueness guarantees. Store only the current active invitation reference and state needed to serialize logical issuance/re-issuance.
 
-This is an adaptation because a PostgreSQL partial unique index with a time-dependent predicate cannot be copied directly into TablesDB. The exact deterministic ID encoding, collision assumptions, supported unique-index behaviour and transaction conflict semantics remain OPEN — NOT VERIFIED.
+A time-dependent partial unique-index pattern cannot be copied directly into TablesDB. The exact deterministic ID encoding, collision assumptions, supported unique-index behaviour and transaction conflict semantics remain OPEN — NOT VERIFIED.
 
 ### 3.6 company_security_state
 
