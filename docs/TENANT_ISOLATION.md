@@ -1,6 +1,6 @@
 # Tenant Isolation and Authentication Security
 
-**Status:** Security design baseline. This document records approved invariants and identifies implementation decisions that must be completed before coding or database configuration.
+**Status:** Revised Phase 1 security baseline. Phase 1 covers the core company profile (required name; optional description and industry) and the membership/access foundation. Departments, teams, organisational roles/responsibilities, policies, workflows, Markdown, document history, and GitHub integration are deferred.
 
 ## 1. Security objective
 
@@ -24,7 +24,7 @@ Both values are untrusted until validated.
 4. Reject missing, malformed, expired, invalid, or unverifiable tokens.
 5. Derive the authenticated identity from the verified token; do not accept a user ID from request JSON, query parameters, or headers as identity.
 6. Validate the requested company context.
-7. Establish that the verified user is an active member of that company and has the required permission.
+7. Establish that the verified user has an active membership in that company and the required approved role permission. A pending invitation is not an active membership.
 8. Perform the operation through a database access path that remains subject to the intended RLS policies.
 9. Return only data authorised for that identity and company.
 
@@ -63,7 +63,11 @@ Exact SQL expressions, policy names, grants, database roles, and helper function
 - If a privileged server-side operation is unavoidable, document its narrow purpose, validate the verified identity and company membership before invocation, constrain the operation to the intended company, and obtain project-owner review.
 - Do not disable RLS or use broad bypasses as a convenience workaround.
 
-## 6. Company onboarding transaction
+## 6. Invitation-based membership
+
+Phase 1 membership onboarding is invitation-based. An invitation is a pending, company-scoped offer; it is not itself an active membership and grants no company data access. Acceptance must be bound to the authenticated identity and must not permit a client to choose or elevate its role. Only an authorised inviter may create or revoke invitations, according to the final approved RBAC matrix. Invitation expiry, email matching, re-invitation, and revocation semantics must be finalised before implementation.
+
+## 7. Company onboarding transaction
 
 Company creation and initial Owner assignment must be a single atomic transaction:
 - create the company;
@@ -72,7 +76,7 @@ Company creation and initial Owner assignment must be a single atomic transactio
 
 The exact RPC/function or transaction mechanism remains open. The implementation must ensure that a company cannot be observed in a committed state without its initial Owner.
 
-## 7. Owner invariant and concurrency
+## 8. Owner invariant and concurrency
 
 Multiple Owners are permitted. An active company must always have at least one Owner.
 
@@ -85,7 +89,7 @@ A removal or demotion operation must:
 
 The exact lock target, lock order, isolation level, retry behaviour, and handling of simultaneous ownership changes require a concrete reviewed design. Application-only count checks are not acceptable.
 
-## 8. Required security test cases
+## 9. Required security test cases
 
 Before release, automated tests must demonstrate:
 - unauthenticated request is denied;
@@ -105,7 +109,7 @@ Before release, automated tests must demonstrate:
 
 Tests must use isolated test data and must not require production credentials or production data.
 
-## 9. Open security decisions
+## 10. Open security decisions
 
 Before implementation, resolve and review:
 - exact JWT verification library/API and trust configuration;
@@ -113,7 +117,8 @@ Before implementation, resolve and review:
 - database connection and Supabase client strategy;
 - exact RLS policies and grants for every table/operation;
 - transaction/RPC design for onboarding and Owner changes;
-- membership lifecycle and role checks;
+- invitation creation, acceptance, expiry, revocation, and re-invitation rules;
+- final Admin and Member permission matrix and role checks;
 - audit logging, rate limiting, data retention, and security error responses;
 - test harness and safe local/test database strategy.
 
