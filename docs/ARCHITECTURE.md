@@ -6,7 +6,7 @@
 
 The intended product is a multi-tenant Company Profiles & Workflow-to-Markdown Builder. The broader product concept includes company profiles and organisational context (departments/teams, roles/responsibilities, policies), workflow definitions (steps, responsibilities, approvals, inputs/outputs, exceptions/escalations), Markdown authoring and export, a document library/version history, and optional GitHub integration.
 
-**Phase 1 boundary:** workflows, Markdown generation, document versioning/library, and GitHub integration are deferred. Phase 1 must not implement these deferred capabilities. The exact Phase 1 company-profile feature set and acceptance detail remain subject to the project-owner acceptance decision in `PHASE_1_ACCEPTANCE.md`.
+**Phase 1 boundary:** workflows, Markdown generation, document versioning/library, and GitHub integration are deferred. Phase 1 must not implement these deferred capabilities. The Phase 1 company-profile feature set and acceptance detail are recorded in the project-owner-approved `PHASE_1_ACCEPTANCE.md`.
 
 ## 2. Approved technology baseline
 
@@ -31,7 +31,7 @@ The server must verify the JWT before trusting the caller's identity. The compan
 
 The database authorisation design maps the verified Supabase identity through PostgreSQL `auth.uid()`. A client-supplied user identifier must never replace the verified identity.
 
-The exact server-side JWT verification mechanism, Supabase client construction, session refresh handling, error response format, and trusted database connection pattern are implementation decisions still to be specified and reviewed before coding.
+The server-side JWT verification mechanism, Supabase client construction, session refresh handling, error response format, and trusted database connection pattern remain technical design gates to be resolved before coding.
 
 ## 4. Tenant and database boundary
 
@@ -87,15 +87,13 @@ The following are outside Phase 1 and require their own approved scope and accep
 
 ## 9. Decisions required before implementation
 
-The project owner must approve or resolve:
-- exact Phase 1 profile fields and organisational sub-entities;
-- non-Owner roles and permission matrix;
-- membership invitation, removal, suspension, and company deletion lifecycle;
-- detailed relational schema, uniqueness and deletion rules;
-- exact JWT verification and server/database access mechanism;
-- exact RLS policies and database grants;
-- transactional Owner-management implementation and lock strategy;
-- validation, audit-log, retention, and error-handling requirements;
-- Phase 1 acceptance criteria and required automated checks.
+The project owner has approved the Phase 1 profile fields, Owner/Admin/Member permission matrix, and Phase 1 acceptance boundary in `PHASE_1_ACCEPTANCE.md`. The seven technical design gates remain subject to detailed specification and Team A review before any implementation decision:
+- exact SQL schema, constraints, indexes, and same-tenant relationships;
+- invitation data model and lifecycle, including expiry, identity/email matching, duplicate handling, acceptance, revocation, and race behaviour;
+- Owner operations, transaction boundaries, lock target/order, and concurrency handling;
+- JWT verification and server-side Supabase client strategy;
+- exact RLS policies, grants, helper functions, and privileged-operation boundaries;
+- deletion, retention, backup, and restore policy, with the approved design-only decisions recorded in `BACKUP_AND_DATA_RETENTION.md`;
+- audit requirements, error handling, rate limiting, and acceptance-test/CI definitions.
 
 No unresolved item may be silently filled by an agent or implementation contributor.
