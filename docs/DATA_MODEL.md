@@ -1,6 +1,6 @@
 # Phase 1 Logical Data Model
 
-**Status:** Conceptual design only. This document does not define an executable schema or authorise migrations. The exact Phase 1 feature scope and detailed data fields require project-owner approval.
+**Status:** Revised Phase 1 design baseline. Phase 1 is limited to the core company profile and company membership/access foundation. This remains a logical design, not an executable schema or migration authorisation.
 
 ## 1. Modelling principles
 
@@ -20,8 +20,10 @@ Represents one tenant and the root of its company-owned data.
 
 Candidate attributes requiring confirmation:
 - stable primary identifier;
-- display name;
-- optional profile description and approved profile metadata;
+- required company name;
+- optional company description;
+- optional industry;
+- creation and update timestamps.
 - creation and update timestamps;
 - lifecycle status, if company suspension or archival is in Phase 1.
 
@@ -46,16 +48,13 @@ Required conceptual properties:
 
 A uniqueness rule must prevent duplicate active membership for the same user/company combination. Exact treatment of historical memberships and rejoining is unresolved.
 
-The Owner designation is approved. Multiple Owners are allowed, and each active company must retain at least one Owner. Other role names and permissions are not yet approved; see `RBAC.md`.
+The Owner designation and multiple-Owner invariant are approved. The proposed fixed application roles are Owner, Admin, and Member; the complete non-Owner permission matrix remains a pre-implementation approval item (see `RBAC.md`). Membership lifecycle must support invitation-based onboarding, with pending invitations distinct from active memberships. Exact invitation fields, expiry, acceptance, revocation, and re-invitation rules remain to be specified.
 
-## 3. Company profile sub-entities
+## 3. Phase 1 company profile boundary
 
-The broader product concept includes:
-- departments or teams;
-- roles and responsibilities;
-- company policies.
+Phase 1 includes only the core company profile fields listed above: required name, optional description, and optional industry. It also includes authenticated company membership and the role/access foundation needed to protect the profile.
 
-These may become company-owned child entities, but their exact Phase 1 inclusion, relationships, attributes, ordering, and lifecycle are not yet confirmed. Do not create tables or fields based only on this conceptual list. If approved, each record must be tenant-scoped and protected by RLS.
+The following are explicitly deferred and must not be added to the Phase 1 schema: departments or teams; organisational roles and responsibilities; company policies. These are business-context concepts, not application access roles.
 
 ## 4. Deferred domain entities
 
@@ -96,14 +95,13 @@ The precise identifier type and public representation are unresolved. Avoid leak
 ## 7. Schema decisions still open
 
 Before migrations are written, specify and review:
-- exact company profile fields and required/optional status;
-- whether departments, teams, role definitions, responsibilities, and policies are Phase 1 entities;
-- membership status and invitation lifecycle;
-- non-Owner roles and permission mapping;
+- exact SQL types, nullability, defaults, constraints, indexes, and field-length limits for company name, description, and industry;
+- the invitation record shape and lifecycle (including expiry, acceptance, revocation, and duplicate/re-invitation handling);
+- the final Admin and Member permission mapping;
 - uniqueness, indexes, foreign keys, and composite tenant constraints;
 - company deletion, user deletion, and data-retention behaviour;
 - audit metadata requirements;
 - RLS policy expressions and grants;
 - transactional function/trigger strategy for company creation and Owner protection.
 
-No schema, migration, or live database change is included in this documentation milestone.
+Departments/teams, organisational roles/responsibilities, policies, workflows, Markdown generation, document versioning, and GitHub integration are outside Phase 1. No schema, migration, or live database change is included in this documentation milestone.
