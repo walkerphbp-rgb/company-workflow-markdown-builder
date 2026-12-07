@@ -24,6 +24,9 @@ Set these in Netlify site environment variables:
 
 - `TURSO_DATABASE_URL`
 - `TURSO_AUTH_TOKEN`
+- `RESEND_API_KEY` — a Resend API key with permission to send email
+- `EMAIL_FROM` — a sender using a domain verified in Resend, for example `Company Workspace <no-reply@yourdomain.com>`
+- `APP_URL` — the public application origin, `https://markdown-builder.netlify.app`
 
 Both values must be available to **Builds** and **Functions**. Keep the token
 secret and never add either value to GitHub, source files, build logs or
