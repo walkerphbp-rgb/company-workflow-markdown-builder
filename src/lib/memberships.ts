@@ -14,7 +14,7 @@ export async function createInvitation(companyId: string, emailInput: string, ro
   const email = emailInput.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("INVALID_INPUT");
   const db = getDatabase();
-  const member = db.prepare("SELECT role FROM company_memberships WHERE company_id=? AND user_id=? AND status='ACTIVE'").get(companyId,user.id) as {role:string}|undefined;
+  const member = db.prepare("SELECT m.role FROM company_memberships m JOIN companies c ON c.id=m.company_id WHERE m.company_id=? AND m.user_id=? AND m.status='ACTIVE' AND c.status='ACTIVE'").get(companyId,user.id) as {role:string}|undefined;
   if (!member) throw new Error("NOT_FOUND");
   if (member.role === "MEMBER" || (member.role === "ADMIN" && role !== "MEMBER")) throw new Error("FORBIDDEN");
   const token = randomBytes(32).toString("base64url");
