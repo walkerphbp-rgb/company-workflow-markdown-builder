@@ -86,6 +86,7 @@ function openDatabase(): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS audit_company_date_idx ON audit_logs(company_id, created_at);
+    CREATE TABLE IF NOT EXISTS email_verification_tokens (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS login_attempts (
       email_key TEXT PRIMARY KEY,
       attempts INTEGER NOT NULL DEFAULT 0,
