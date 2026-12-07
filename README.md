@@ -27,6 +27,8 @@ Open http://localhost:3000.
 - Server-side Appwrite email/password sign-in.
 - HttpOnly session cookie and session lookup/logout routes.
 - Basic authenticated workspace screen.
+- Company profile domain types and input validation (name, description and industry limits).
+- Built-in Node test suite for company profile validation.
 
 Company creation, membership, invitations, database access and row permissions are not yet connected. The Appwrite database and tables must exist before those features can be enabled. Do not treat the placeholder company panel as persisted functionality.
 
@@ -38,6 +40,7 @@ See `.env.example`. Appwrite API keys are not needed for the current sign-in flo
 
 - `npm run dev` — local development
 - `npm run typecheck` — TypeScript check
+- `npm test` — company profile validation tests
 - `npm run build` — production build
 
 All work is currently on `milestone-1-foundation`. No production deployment is configured.
