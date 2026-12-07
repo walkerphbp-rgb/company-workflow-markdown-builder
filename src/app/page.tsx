@@ -103,7 +103,7 @@ export default function HomePage() {
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>
-        <p className="footnote">Accounts are managed through the configured Appwrite project.</p>
+        <p className="footnote"><a href="/register">Create an account</a></p>
       </section>
     </main>
   );
