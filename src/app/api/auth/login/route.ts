@@ -11,13 +11,13 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Enter a valid email and password." }, { status: 400 });
   }
-  const email = typeof body === "object" && body !== null && "email" in body ? String((body as {email: unknown}).email) : "";
-  const password = typeof body === "object" && body !== null && "password" in body ? String((body as {password: unknown}).password) : "";
+  const email = typeof body === "object" && body !== null && "email" in body ? String((body as { email: unknown }).email) : "";
+  const password = typeof body === "object" && body !== null && "password" in body ? String((body as { password: unknown }).password) : "";
   if (!email || !password || email.length > 254 || password.length > 256) {
     return NextResponse.json({ error: "Enter a valid email and password." }, { status: 400 });
   }
   try {
-    const user = authenticate(email, password);
+    const user = await authenticate(email, password);
     await createSession(user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
