@@ -1,48 +1,49 @@
 # Company Profiles & Workflow-to-Markdown Builder
 
-A multi-tenant company workspace. Phase 1 is focused on secure company profiles, membership and Owner/Admin/Member access.
+Phase 1 company workspace built with Next.js, TypeScript and a self-managed SQLite backend.
 
-## Stack
+## Current backend
 
-- Next.js App Router + TypeScript
-- Appwrite Auth
-- Appwrite Cloud TablesDB (company data; setup pending)
-- Backblaze B2 (future separately governed encrypted backups and exports)
+- **Application database:** SQLite through Node.js `node:sqlite`; all database access is server-side.
+- **Authentication:** local email/password accounts using Node.js scrypt password hashing, random opaque sessions, SHA-256 session-token storage and HttpOnly cookies.
+- **Tenant model:** companies and explicit company memberships; every company operation derives the user from the verified server session.
+- **Roles:** Owner, Admin and Member. Owners can invite Admins and Members; Admins can invite Members only. Owner-only role changes and transactional last-Owner protection are implemented.
+- **Invitations:** one-time random tokens stored as hashes, seven-day expiry, email match and verified-account requirement. Invitation URLs carry the token in the URL fragment.
+- **Audit:** company creation/profile changes, invitations and membership changes are recorded.
+- **Backups:** Backblaze B2 remains reserved for a separately designed encrypted backup process. No B2 integration or operation has been performed.
 
-Supabase, PostgreSQL and RLS are not part of this project.
+Appwrite has been removed from the application code and dependencies. Supabase and PostgreSQL are not used.
 
-## Run locally
+## Local development
 
-1. Install Node.js 22 or later.
-2. Copy `.env.example` to `.env.local`.
-3. Set `APPWRITE_ENDPOINT` and `APPWRITE_PROJECT_ID` for the isolated Appwrite test project.
-4. Install dependencies with `npm install`.
-5. Start the app with `npm run dev`.
+Requires Node.js 22.5 or later.
 
-Open http://localhost:3000.
+1. Copy `.env.example` to `.env.local`.
+2. Set `SQLITE_DATABASE_PATH=./data/company-workflow.sqlite`.
+3. Run `npm install`.
+4. Run `npm run dev`.
+5. Open http://localhost:3000/register to create a local development account.
+6. The development registration response provides a one-time verification link. Verify the email, then sign in.
 
-## Current implementation
+Production account registration is deliberately disabled until an email-delivery provider is configured. Do not expose development verification links in a production environment.
 
-- Next.js application scaffold.
-- Server-side Appwrite email/password sign-in.
-- HttpOnly session cookie and session lookup/logout routes.
-- Basic authenticated workspace screen.
-- Company profile domain types and input validation (name, description and industry limits).
-- Company profile create/list/edit interface.
-- Server-side TablesDB repository and authenticated owner-only API routes.
-- Built-in Node test suite for company profile validation.
+## Database
 
-Company profile create/list/edit now uses the server-side TablesDB API. Configure `APPWRITE_DATABASE_ID`, `APPWRITE_COMPANIES_TABLE_ID` and a server-only `APPWRITE_API_KEY`. The `companies` table must contain `name` (required), `description` (optional), `industry` (optional) and `owner_user_id` (required, indexed). Enable Row Security and do not grant broad client table permissions. The server filters list queries by the verified user's ID and checks immutable `owner_user_id` before updates. This initial slice supports the creating Owner only; shared Owner/Admin/Member access, invitations, and company provisioning across Appwrite Teams are not implemented yet. Do not treat Appwrite connection as live-tested until configured and exercised.
+The schema is initialized automatically on first server-side database access. It includes users, sessions, companies, memberships, lifecycle/security state, invitations, audit logs, verification tokens and login throttling.
 
-## Environment variables
+Keep the SQLite database on a persistent disk. Set `SQLITE_DATABASE_PATH` to the mounted persistent volume path in production. **Netlify's ordinary serverless filesystem is ephemeral and must not host this SQLite database.** No production host has been selected or deployed.
 
-See `.env.example`. Appwrite API keys are used only by the server-side company profile store; keep the key in `.env.local` and never expose it through `NEXT_PUBLIC_*`. Never add secrets to `NEXT_PUBLIC_*`, commit real credentials, or paste them into chat.
-
-## Development
+## Commands
 
 - `npm run dev` — local development
 - `npm run typecheck` — TypeScript check
-- `npm test` — company profile validation tests
+- `npm test` — validation tests
 - `npm run build` — production build
 
-All work is currently on `milestone-1-foundation`. No production deployment is configured.
+## Verification status
+
+Repository changes have been committed, but this environment does not provide a Node.js shell or application runtime. Typecheck, tests, build, browser flows and SQLite runtime behaviour have **not** been executed here. No live database, production deployment, paid service or B2 operation has been created or changed.
+
+## Deferred
+
+Department/ICM modelling, workflow authoring, Markdown generation/export, document library/version history, GitHub content integration, automated B2 backups and production email delivery remain outside this implementation slice.
