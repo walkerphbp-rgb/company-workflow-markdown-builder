@@ -56,6 +56,51 @@ export async function createUser(emailInput: string, nameInput: string, password
   return { user: { id, email, name, emailVerification: false }, verificationToken };
 }
 
+export async function createEmailVerificationToken(emailInput: string): Promise<string | null> {
+  await initializeDatabase();
+  const email = emailInput.trim().toLowerCase();
+  const now = new Date();
+  const tx = await getDatabase().transaction("write");
+  try {
+    const userResult = await tx.execute({
+      sql: "SELECT id,email_verified_at FROM users WHERE email=? COLLATE NOCASE",
+      args: [email]
+    });
+    const user = userResult.rows[0] as unknown as { id: string; email_verified_at: string | null } | undefined;
+    if (!user || user.email_verified_at) {
+      await tx.rollback();
+      return null;
+    }
+    const existingResult = await tx.execute({
+      sql: "SELECT created_at FROM email_verification_tokens WHERE user_id=?",
+      args: [user.id]
+    });
+    const existing = existingResult.rows[0] as unknown as { created_at: string } | undefined;
+    if (existing && now.getTime() - Date.parse(existing.created_at) < 60_000) {
+      await tx.rollback();
+      return null;
+    }
+    const token = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(now.getTime() + 86400000).toISOString();
+    if (existing) {
+      await tx.execute({
+        sql: "UPDATE email_verification_tokens SET token_hash=?,expires_at=?,created_at=? WHERE user_id=?",
+        args: [hashToken(token), expiresAt, now.toISOString(), user.id]
+      });
+    } else {
+      await tx.execute({
+        sql: "INSERT INTO email_verification_tokens (user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?)",
+        args: [user.id, hashToken(token), expiresAt, now.toISOString()]
+      });
+    }
+    await tx.commit();
+    return token;
+  } catch (error) {
+    await tx.rollback();
+    throw error;
+  }
+}
+
 export async function createSession(userId: string) {
   await initializeDatabase();
   const token = randomBytes(32).toString("base64url");
