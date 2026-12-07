@@ -9,3 +9,9 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+
+# Local SQLite database and write-ahead log files
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
