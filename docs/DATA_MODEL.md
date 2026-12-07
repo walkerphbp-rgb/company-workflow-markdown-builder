@@ -28,6 +28,10 @@
 - An active company must retain at least one active Owner.
 - Company operations derive identity from a verified session and check active membership.
 
+## Relationship enforcement
+
+Turso remote statements use separate logical connections, while SQLite foreign-key enforcement is connection-scoped and disabled by default. The current schema therefore uses database triggers to reject inserts that reference missing users or companies, rather than relying on foreign-key PRAGMA state. User/company deletion and cascade deletion are not implemented. Primary keys, unique constraints and CHECK constraints remain in the schema.
+
 ## Storage
 
 The schema is used through the asynchronous `@libsql/client` API. Local development may use a SQLite file. Production uses remote Turso libSQL so the live database does not depend on Netlify's ephemeral filesystem.
