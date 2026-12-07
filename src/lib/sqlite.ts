@@ -43,7 +43,7 @@ const schema = [
   )`,
   `CREATE TABLE IF NOT EXISTS company_memberships (
     company_id TEXT NOT NULL,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('OWNER','ADMIN','MEMBER')),
     status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','SUSPENDED')),
     created_at TEXT NOT NULL,
@@ -71,7 +71,7 @@ const schema = [
   "CREATE INDEX IF NOT EXISTS invitations_company_idx ON invitations(company_id, email)",
   `CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
-    company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    company_id TEXT NOT NULL,
     actor_user_id TEXT,
     action TEXT NOT NULL,
     target_type TEXT NOT NULL,
