@@ -1,70 +1,43 @@
 # Company Profiles & Workflow-to-Markdown Builder
 
-A multi-tenant application for creating company profiles, defining organisational context and workflows, and producing Markdown documents. This repository is at the foundation stage: it contains project guidance and planned directory placeholders only. Application code, migrations, workflows, and deployment configuration have not yet been implemented.
+A multi-tenant company workspace. Phase 1 is focused on secure company profiles, membership and Owner/Admin/Member access.
 
-## Approved architecture
+## Stack
 
-- **Web application:** Next.js with TypeScript.
-- **Authentication:** Supabase Auth. Requests carry a Bearer access token; the server verifies the Supabase JWT before treating the caller as authenticated.
-- **Database:** PostgreSQL with Row-Level Security (RLS).
-- **Tenant selection:** `X-Company-Id` is request-scoped company context. It is not proof of membership or authorisation.
-- **Identity mapping:** database policies use the verified Supabase identity mapped through `auth.uid()`.
-- **Tenant isolation:** company-owned data is protected by tenant-scoped RLS policies. Application checks supplement, but do not replace, database enforcement.
-- **Company onboarding:** creating a company and assigning its initial Owner must be atomic. A partially created company without its initial Owner must not be possible.
-- **Ownership:** a company may have multiple Owners. Changes that could remove the last Owner must be protected transactionally, including row locking with `SELECT ... FOR UPDATE` as approved.
+- Next.js App Router + TypeScript
+- Appwrite Auth
+- Appwrite Cloud TablesDB (company data; setup pending)
+- Backblaze B2 (future separately governed encrypted backups and exports)
 
-## Security invariants
+Supabase, PostgreSQL and RLS are not part of this project.
 
-1. Never trust a client-supplied `X-Company-Id` without verifying that the authenticated user is authorised for that company.
-2. Never accept an unverified JWT or a user identity supplied in request data as authentication.
-3. Enforce tenant boundaries in PostgreSQL RLS; test attempts to read or modify another tenant's records.
-4. Keep privileged credentials server-side. Never expose a Supabase service-role key or other secret to browser code, source control, logs, or generated Markdown.
-5. Keep company creation and initial Owner assignment in one transaction.
-6. Preserve at least one Owner for every active company; use the approved transactional locking approach for concurrent ownership changes.
-7. Fail closed when authentication, company context, membership, or policy checks are missing or invalid.
+## Run locally
 
-## Planned repository layout
+1. Install Node.js 22 or later.
+2. Copy `.env.example` to `.env.local`.
+3. Set `APPWRITE_ENDPOINT` and `APPWRITE_PROJECT_ID` for the isolated Appwrite test project.
+4. Install dependencies with `npm install`.
+5. Start the app with `npm run dev`.
 
-```text
-.
-├── .github/workflows/       # GitHub Actions checks (to be implemented)
-├── docs/                    # Approved architecture and acceptance documents
-├── src/
-│   ├── app/                 # Next.js App Router
-│   ├── components/          # Shared UI components
-│   ├── lib/
-│   │   ├── auth/            # Server-side authentication helpers
-│   │   └── db/              # Database access helpers
-│   └── types/               # Shared TypeScript types
-├── supabase/migrations/     # Versioned database migrations
-└── tests/
-    ├── integration/
-    ├── security/
-    └── unit/
-```
+Open http://localhost:3000.
 
-Directories currently contain placeholders only; this layout does not imply that application behaviour or infrastructure is already implemented.
+## Current implementation
 
-## Phase 1 documentation
+- Next.js application scaffold.
+- Server-side Appwrite email/password sign-in.
+- HttpOnly session cookie and session lookup/logout routes.
+- Basic authenticated workspace screen.
 
-The planned design documents are:
+Company creation, membership, invitations, database access and row permissions are not yet connected. The Appwrite database and tables must exist before those features can be enabled. Do not treat the placeholder company panel as persisted functionality.
 
-- `docs/ARCHITECTURE.md`
-- `docs/DATA_MODEL.md`
-- `docs/TENANT_ISOLATION.md`
-- `docs/RBAC.md`
-- `docs/PHASE_1_ACCEPTANCE.md`
-- `docs/BACKUP_AND_DATA_RETENTION.md`
+## Environment variables
 
-These documents must be reviewed against the approved architecture before feature implementation. Their absence is not permission to infer or silently expand requirements.
+See `.env.example`. Appwrite API keys are not needed for the current sign-in flow. Never add secrets to `NEXT_PUBLIC_*`, commit real credentials, or paste them into chat.
 
-## Development status and boundaries
+## Development
 
-- Foundation documentation and directory placeholders only.
-- No application implementation, database schema, migrations, secrets, live Supabase configuration, CI workflow, or deployment configuration is included yet.
-- Do not deploy or connect to a live database as part of documentation or scaffolding work.
-- Any material change to the approved stack, tenant model, authentication flow, RLS boundary, Owner rules, or scope requires explicit project-owner approval.
+- `npm run dev` — local development
+- `npm run typecheck` — TypeScript check
+- `npm run build` — production build
 
-## Getting started
-
-Implementation setup instructions will be added after the project design documents and acceptance criteria have been reviewed and approved.
+All work is currently on `milestone-1-foundation`. No production deployment is configured.
