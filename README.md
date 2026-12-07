@@ -28,13 +28,15 @@ Open http://localhost:3000.
 - HttpOnly session cookie and session lookup/logout routes.
 - Basic authenticated workspace screen.
 - Company profile domain types and input validation (name, description and industry limits).
+- Company profile create/list/edit interface.
+- Server-side TablesDB repository and authenticated owner-only API routes.
 - Built-in Node test suite for company profile validation.
 
-Company creation, membership, invitations, database access and row permissions are not yet connected. The Appwrite database and tables must exist before those features can be enabled. Do not treat the placeholder company panel as persisted functionality.
+Company profile create/list/edit now uses the server-side TablesDB API. Configure `APPWRITE_DATABASE_ID`, `APPWRITE_COMPANIES_TABLE_ID` and a server-only `APPWRITE_API_KEY`. The `companies` table must contain `name` (required), `description` (optional), `industry` (optional) and `owner_user_id` (required, indexed). Enable Row Security and do not grant broad client table permissions. The server filters list queries by the verified user's ID and checks immutable `owner_user_id` before updates. This initial slice supports the creating Owner only; shared Owner/Admin/Member access, invitations, and company provisioning across Appwrite Teams are not implemented yet. Do not treat Appwrite connection as live-tested until configured and exercised.
 
 ## Environment variables
 
-See `.env.example`. Appwrite API keys are not needed for the current sign-in flow. Never add secrets to `NEXT_PUBLIC_*`, commit real credentials, or paste them into chat.
+See `.env.example`. Appwrite API keys are used only by the server-side company profile store; keep the key in `.env.local` and never expose it through `NEXT_PUBLIC_*`. Never add secrets to `NEXT_PUBLIC_*`, commit real credentials, or paste them into chat.
 
 ## Development
 
