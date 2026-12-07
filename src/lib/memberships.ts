@@ -15,19 +15,19 @@ export async function createInvitation(companyId: string, emailInput: string, ro
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("INVALID_INPUT");
   await initializeDatabase();
   const db = getDatabase();
-  const memberResult = await db.execute({
-    sql: "SELECT m.role FROM company_memberships m JOIN companies c ON c.id=m.company_id WHERE m.company_id=? AND m.user_id=? AND m.status='ACTIVE' AND c.status='ACTIVE'",
-    args: [companyId, user.id]
-  });
-  const member = memberResult.rows[0] as unknown as { role: string } | undefined;
-  if (!member) throw new Error("NOT_FOUND");
-  if (member.role === "MEMBER" || (member.role === "ADMIN" && role !== "MEMBER")) throw new Error("FORBIDDEN");
   const token = randomBytes(32).toString("base64url");
   const id = randomUUID();
   const now = nowIso();
   const expires = new Date(Date.now() + 7 * 86400000).toISOString();
   const tx = await db.transaction("write");
   try {
+    const memberResult = await tx.execute({
+      sql: "SELECT m.role FROM company_memberships m JOIN companies c ON c.id=m.company_id WHERE m.company_id=? AND m.user_id=? AND m.status='ACTIVE' AND c.status='ACTIVE'",
+      args: [companyId, user.id]
+    });
+    const member = memberResult.rows[0] as unknown as { role: string } | undefined;
+    if (!member) throw new Error("NOT_FOUND");
+    if (member.role === "MEMBER" || (member.role === "ADMIN" && role !== "MEMBER")) throw new Error("FORBIDDEN");
     await tx.execute({ sql: "INSERT INTO invitations (id,company_id,email,role,token_hash,created_by,expires_at,created_at) VALUES (?,?,?,?,?,?,?,?)", args: [id, companyId, email, role, hash(token), user.id, expires, now] });
     await tx.execute({ sql: "INSERT INTO audit_logs (id,company_id,actor_user_id,action,target_type,target_id,created_at) VALUES (?,?,?,'INVITATION_CREATED','invitation',?,?)", args: [randomUUID(), companyId, user.id, id, now] });
     await tx.commit();
