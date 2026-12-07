@@ -21,6 +21,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ error: "Request origin rejected." }, { status: 403 });
   let body: unknown;
   try {
     body = await request.json();
