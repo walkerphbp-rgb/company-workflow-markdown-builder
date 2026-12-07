@@ -24,7 +24,7 @@ const schema = [
   )`,
   `CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
     token_hash TEXT NOT NULL UNIQUE,
     expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
@@ -42,7 +42,7 @@ const schema = [
     updated_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS company_memberships (
-    company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    company_id TEXT NOT NULL,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     role TEXT NOT NULL CHECK (role IN ('OWNER','ADMIN','MEMBER')),
     status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','SUSPENDED')),
@@ -51,18 +51,18 @@ const schema = [
   )`,
   "CREATE INDEX IF NOT EXISTS memberships_user_idx ON company_memberships(user_id, status)",
   `CREATE TABLE IF NOT EXISTS company_security_state (
-    company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,
+    company_id TEXT PRIMARY KEY,
     lifecycle_state TEXT NOT NULL CHECK (lifecycle_state IN ('PROVISIONING','ACTIVE','SUSPENDED','RECOVERY')),
     owner_count INTEGER NOT NULL DEFAULT 0 CHECK (owner_count >= 0),
     updated_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS invitations (
     id TEXT PRIMARY KEY,
-    company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    company_id TEXT NOT NULL,
     email TEXT NOT NULL COLLATE NOCASE,
     role TEXT NOT NULL CHECK (role IN ('ADMIN','MEMBER')),
     token_hash TEXT NOT NULL UNIQUE,
-    created_by TEXT NOT NULL REFERENCES users(id),
+    created_by TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     accepted_at TEXT,
     revoked_at TEXT,
@@ -72,7 +72,7 @@ const schema = [
   `CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
-    actor_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    actor_user_id TEXT,
     action TEXT NOT NULL,
     target_type TEXT NOT NULL,
     target_id TEXT,
@@ -80,13 +80,40 @@ const schema = [
     created_at TEXT NOT NULL
   )`,
   "CREATE INDEX IF NOT EXISTS audit_company_date_idx ON audit_logs(company_id, created_at)",
-  "CREATE TABLE IF NOT EXISTS email_verification_tokens (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS email_verification_tokens (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL)",
   `CREATE TABLE IF NOT EXISTS login_attempts (
     email_key TEXT PRIMARY KEY,
     attempts INTEGER NOT NULL DEFAULT 0,
     window_started_at TEXT NOT NULL,
     locked_until TEXT
-  )`
+  )`,
+  `CREATE TRIGGER IF NOT EXISTS sessions_user_guard BEFORE INSERT ON sessions
+    WHEN NOT EXISTS (SELECT 1 FROM users WHERE id=NEW.user_id)
+    BEGIN SELECT RAISE(ABORT, 'sessions user does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS memberships_company_guard BEFORE INSERT ON company_memberships
+    WHEN NOT EXISTS (SELECT 1 FROM companies WHERE id=NEW.company_id)
+    BEGIN SELECT RAISE(ABORT, 'membership company does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS memberships_user_guard BEFORE INSERT ON company_memberships
+    WHEN NOT EXISTS (SELECT 1 FROM users WHERE id=NEW.user_id)
+    BEGIN SELECT RAISE(ABORT, 'membership user does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS security_state_company_guard BEFORE INSERT ON company_security_state
+    WHEN NOT EXISTS (SELECT 1 FROM companies WHERE id=NEW.company_id)
+    BEGIN SELECT RAISE(ABORT, 'security-state company does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS invitations_company_guard BEFORE INSERT ON invitations
+    WHEN NOT EXISTS (SELECT 1 FROM companies WHERE id=NEW.company_id)
+    BEGIN SELECT RAISE(ABORT, 'invitation company does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS invitations_creator_guard BEFORE INSERT ON invitations
+    WHEN NOT EXISTS (SELECT 1 FROM users WHERE id=NEW.created_by)
+    BEGIN SELECT RAISE(ABORT, 'invitation creator does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS audit_company_guard BEFORE INSERT ON audit_logs
+    WHEN NOT EXISTS (SELECT 1 FROM companies WHERE id=NEW.company_id)
+    BEGIN SELECT RAISE(ABORT, 'audit company does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS audit_actor_guard BEFORE INSERT ON audit_logs
+    WHEN NEW.actor_user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users WHERE id=NEW.actor_user_id)
+    BEGIN SELECT RAISE(ABORT, 'audit actor does not exist'); END`,
+  `CREATE TRIGGER IF NOT EXISTS verification_user_guard BEFORE INSERT ON email_verification_tokens
+    WHEN NOT EXISTS (SELECT 1 FROM users WHERE id=NEW.user_id)
+    BEGIN SELECT RAISE(ABORT, 'verification user does not exist'); END`
 ];
 
 export function getDatabase(): Client {
