@@ -56,19 +56,19 @@ export async function updateOwnedCompany(companyId: string, input: unknown): Pro
   if (!validated.ok) throw new Error("INVALID_INPUT");
   await initializeDatabase();
   const db = getDatabase();
-  const membershipResult = await db.execute({
-    sql: `SELECT m.role,c.status FROM company_memberships m
-      JOIN companies c ON c.id=m.company_id
-      WHERE m.company_id=? AND m.user_id=? AND m.status='ACTIVE'`,
-    args: [companyId, user.id]
-  });
-  const membership = membershipResult.rows[0] as unknown as { role: string; status: string } | undefined;
-  if (!membership) throw new Error("NOT_FOUND");
-  if (membership.status !== "ACTIVE") throw new Error("COMPANY_UNAVAILABLE");
-  if (membership.role !== "OWNER" && membership.role !== "ADMIN") throw new Error("FORBIDDEN");
   const now = new Date().toISOString();
   const tx = await db.transaction("write");
   try {
+    const membershipResult = await tx.execute({
+      sql: `SELECT m.role,c.status FROM company_memberships m
+        JOIN companies c ON c.id=m.company_id
+        WHERE m.company_id=? AND m.user_id=? AND m.status='ACTIVE'`,
+      args: [companyId, user.id]
+    });
+    const membership = membershipResult.rows[0] as unknown as { role: string; status: string } | undefined;
+    if (!membership) throw new Error("NOT_FOUND");
+    if (membership.status !== "ACTIVE") throw new Error("COMPANY_UNAVAILABLE");
+    if (membership.role !== "OWNER" && membership.role !== "ADMIN") throw new Error("FORBIDDEN");
     await tx.execute({ sql: "UPDATE companies SET name=?,description=?,industry=?,updated_at=? WHERE id=? AND status='ACTIVE'", args: [validated.value.name, validated.value.description, validated.value.industry, now, companyId] });
     await tx.execute({ sql: "INSERT INTO audit_logs (id,company_id,actor_user_id,action,target_type,target_id,created_at) VALUES (?,?,?,'COMPANY_UPDATED','company',?,?)", args: [randomUUID(), companyId, user.id, companyId, now] });
     await tx.commit();
