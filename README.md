@@ -1,70 +1,61 @@
 # Company Profiles & Workflow-to-Markdown Builder
 
-A multi-tenant application for creating company profiles, defining organisational context and workflows, and producing Markdown documents. This repository is at the foundation stage: it contains project guidance and planned directory placeholders only. Application code, migrations, workflows, and deployment configuration have not yet been implemented.
+Phase 1 company workspace built with Next.js, TypeScript and a self-managed SQLite-compatible database.
 
-## Approved architecture
+## Current backend
 
-- **Web application:** Next.js with TypeScript.
-- **Authentication:** Supabase Auth. Requests carry a Bearer access token; the server verifies the Supabase JWT before treating the caller as authenticated.
-- **Database:** PostgreSQL with Row-Level Security (RLS).
-- **Tenant selection:** `X-Company-Id` is request-scoped company context. It is not proof of membership or authorisation.
-- **Identity mapping:** database policies use the verified Supabase identity mapped through `auth.uid()`.
-- **Tenant isolation:** company-owned data is protected by tenant-scoped RLS policies. Application checks supplement, but do not replace, database enforcement.
-- **Company onboarding:** creating a company and assigning its initial Owner must be atomic. A partially created company without its initial Owner must not be possible.
-- **Ownership:** a company may have multiple Owners. Changes that could remove the last Owner must be protected transactionally, including row locking with `SELECT ... FOR UPDATE` as approved.
+- **Hosting:** Netlify hosts the Next.js application and server-side route handlers.
+- **Production database:** Turso-hosted libSQL, accessed through the official `@libsql/client` driver. libSQL is SQLite-compatible and provides durable remote storage independent of Netlify's ephemeral function filesystem.
+- **Local development:** the same driver can use a local SQLite file when `TURSO_DATABASE_URL` is not set.
+- **Authentication:** local email/password accounts using Node.js scrypt password hashing, random opaque sessions, SHA-256 session-token storage and HttpOnly cookies.
+- **Tenant model:** companies and explicit company memberships; every company operation derives the user from the verified server session.
+- **Roles:** Owner, Admin and Member. Owners can invite Admins and Members; Admins can invite Members only. Owner-only role changes and transactional last-Owner protection are implemented.
+- **Invitations:** one-time random tokens stored as hashes, seven-day expiry, email match and verified-account requirement. Invitation URLs carry the token in the URL fragment.
+- **Audit:** company creation/profile changes, invitations and membership changes are recorded.
+- **Backups:** Backblaze B2 remains reserved for a separately designed encrypted backup process. No B2 integration or operation has been performed.
 
-## Security invariants
+Appwrite has been removed from the application code and dependencies. Supabase and PostgreSQL are not used.
 
-1. Never trust a client-supplied `X-Company-Id` without verifying that the authenticated user is authorised for that company.
-2. Never accept an unverified JWT or a user identity supplied in request data as authentication.
-3. Enforce tenant boundaries in PostgreSQL RLS; test attempts to read or modify another tenant's records.
-4. Keep privileged credentials server-side. Never expose a Supabase service-role key or other secret to browser code, source control, logs, or generated Markdown.
-5. Keep company creation and initial Owner assignment in one transaction.
-6. Preserve at least one Owner for every active company; use the approved transactional locking approach for concurrent ownership changes.
-7. Fail closed when authentication, company context, membership, or policy checks are missing or invalid.
+## Environment
 
-## Planned repository layout
+Production requires these Netlify environment variables:
 
-```text
-.
-├── .github/workflows/       # GitHub Actions checks (to be implemented)
-├── docs/                    # Approved architecture and acceptance documents
-├── src/
-│   ├── app/                 # Next.js App Router
-│   ├── components/          # Shared UI components
-│   ├── lib/
-│   │   ├── auth/            # Server-side authentication helpers
-│   │   └── db/              # Database access helpers
-│   └── types/               # Shared TypeScript types
-├── supabase/migrations/     # Versioned database migrations
-└── tests/
-    ├── integration/
-    ├── security/
-    └── unit/
-```
+- `TURSO_DATABASE_URL` — Turso database URL.
+- `TURSO_AUTH_TOKEN` — database access token.
 
-Directories currently contain placeholders only; this layout does not imply that application behaviour or infrastructure is already implemented.
+Do not commit either value. The application fails closed in production if the remote database URL or token is missing.
 
-## Phase 1 documentation
+For local development, leave the Turso variables unset and set `SQLITE_DATABASE_PATH=./data/company-workflow.sqlite`.
 
-The planned design documents are:
+## Local development
 
-- `docs/ARCHITECTURE.md`
-- `docs/DATA_MODEL.md`
-- `docs/TENANT_ISOLATION.md`
-- `docs/RBAC.md`
-- `docs/PHASE_1_ACCEPTANCE.md`
-- `docs/BACKUP_AND_DATA_RETENTION.md`
+Requires Node.js 22.13 or later.
 
-These documents must be reviewed against the approved architecture before feature implementation. Their absence is not permission to infer or silently expand requirements.
+1. Copy `.env.example` to `.env.local`.
+2. Run `npm install`.
+3. Run `npm run dev`.
+4. Open http://localhost:3000/register to create a local development account.
+5. The development registration response provides a one-time verification link. Verify the email, then sign in.
 
-## Development status and boundaries
+Production account registration is deliberately disabled until an email-delivery provider is configured. Do not expose development verification links in a production environment.
 
-- Foundation documentation and directory placeholders only.
-- No application implementation, database schema, migrations, secrets, live Supabase configuration, CI workflow, or deployment configuration is included yet.
-- Do not deploy or connect to a live database as part of documentation or scaffolding work.
-- Any material change to the approved stack, tenant model, authentication flow, RLS boundary, Owner rules, or scope requires explicit project-owner approval.
+## Database
 
-## Getting started
+The schema is initialized automatically on first server-side database access. It includes users, sessions, companies, memberships, lifecycle/security state, invitations, audit logs, verification tokens and login throttling. Schema creation is issued as an atomic write batch. Because Turso's remote statement API creates a separate logical connection per statement and foreign-key enforcement is connection-scoped/off by default, parent-record existence is guarded by database triggers; the application does not rely on SQLite foreign-key PRAGMA state. User/company deletion and cascade deletion are not implemented.
 
-Implementation setup instructions will be added after the project design documents and acceptance criteria have been reviewed and approved.
+Production database operations are asynchronous and use the remote Turso database. The local SQLite file is only a development fallback; it is not used by Netlify production functions.
+
+## Commands
+
+- `npm run dev` — local development
+- `npm run typecheck` — TypeScript check
+- `npm test` — validation tests
+- `npm run build` — production build
+
+## Verification status
+
+The Turso adapter and asynchronous database migration have been committed, but this environment does not provide a Node.js shell or application runtime. Dependency installation, typecheck, tests, build, browser flows, remote Turso connectivity and database runtime behaviour have **not** been executed here. No Turso database or token, Netlify environment variable, production deployment, paid service or B2 operation has been created or changed.
+
+## Deferred
+
+Department/ICM modelling, workflow authoring, Markdown generation/export, document library/version history, GitHub content integration, automated B2 backups and production email delivery remain outside this implementation slice.

@@ -1,0 +1,5 @@
+# Netlify builds the Next.js application and automatically applies its maintained
+# Next.js/OpenNext runtime adapter. Do not add a static SPA fallback rewrite.
+[build]
+  command = "npm run build"
+  publish = ".next"

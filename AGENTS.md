@@ -1,60 +1,45 @@
-# AGENTS.md
+# Project instructions
 
-## Project purpose
+## Approved product and stack
 
-Build the Company Profiles & Workflow-to-Markdown Builder within the project-owner-approved scope. The repository uses Next.js, TypeScript, Supabase Auth, PostgreSQL with Row-Level Security (RLS), and GitHub Actions.
+Build the Company Profiles & Workflow-to-Markdown Builder within Phase 1 scope.
 
-## Authority and change control
+- Next.js App Router + TypeScript.
+- Netlify hosts the application.
+- Self-managed SQLite-compatible database: local SQLite file for local development, remote Turso libSQL for production.
+- Use the asynchronous `@libsql/client` API for all database operations.
+- Local authentication, sessions, company memberships and invitations remain implemented in the application.
+- Backblaze B2 is reserved for separately governed encrypted backups.
+- Appwrite and Supabase have been removed. Do not reintroduce Appwrite, Supabase or PostgreSQL.
 
-- Treat the root `README.md` and the approved project decisions as the baseline.
-- Do not change the approved stack, tenant model, authentication design, RLS boundary, Owner rules, or project scope without explicit project-owner approval.
-- Keep changes minimal and directly tied to an approved requirement. Do not add speculative features, dependencies, services, paid infrastructure, or deployment steps.
-- Until the five Phase 1 design documents and acceptance criteria have been reviewed, do not begin feature implementation or live integration.
-- Do not claim a check, test, migration, deployment, or security property has passed unless it was actually run and its evidence is available.
+## Security requirements
 
-## Authentication and request context
+- Authenticate every protected request using a server-verified opaque session stored hashed in the database.
+- Passwords must be stored using a strong password KDF; never store plaintext passwords.
+- Use HttpOnly, Secure-in-production, SameSite cookies.
+- Derive user identity from the session; never trust a request-supplied user ID.
+- Every company operation must verify active membership and role.
+- Owner may invite Admin and Member; Admin may invite Member only; Member cannot invite.
+- Invitation acceptance requires a verified account and matching email.
+- Last active Owner must never be removed or demoted. Enforce transactionally.
+- Keep audit records for security-sensitive company and membership changes.
+- Keep database credentials and secrets out of Git and client bundles.
+- Do not claim tests, build, deployment or security properties passed unless actually executed.
 
-- Authenticate requests with a Bearer token issued by Supabase Auth.
-- Verify the JWT server-side using the approved Supabase verification mechanism before using its identity.
-- Map the verified identity to PostgreSQL through `auth.uid()`; never accept a caller-supplied user ID as authenticated identity.
-- Treat `X-Company-Id` only as request-scoped tenant selection. Validate membership and required role for the verified user on every request.
-- Missing, malformed, expired, or unverifiable authentication, invalid company context, and failed membership checks must fail closed.
-- Do not place service-role credentials or other privileged secrets in client-side code.
+## Storage and deployment
 
-## Tenant isolation and database access
+- Netlify's function filesystem is not the production database.
+- Production requires `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` as server-only Netlify environment variables.
+- Local development may use `SQLITE_DATABASE_PATH` when Turso variables are absent.
+- Do not create or modify a live Turso database, configure Netlify, deploy, or perform B2 operations without separate explicit owner authorization.
+- Do not perform B2 operations until a separately approved encrypted-backup implementation exists.
 
-- PostgreSQL RLS is the authoritative tenant-isolation boundary; application-layer filters are additional safeguards, not substitutes.
-- Every company-owned table and query must be designed and tested for tenant scoping.
-- Never disable, bypass, or weaken RLS to make application code work.
-- Privileged database access must remain server-side, narrowly scoped, and explicitly justified; do not expose service-role credentials.
-- Add negative security tests proving that a user from one company cannot read or mutate another company's data.
+## Working approach
 
-## Company and Owner invariants
+Prefer the smallest correct implementation. Build and test rather than repeatedly re-reviewing settled decisions. No paid services, production changes, deployment or work outside Phase 1 without separate owner authorization.
 
-- Company creation and assignment of the initial Owner must occur atomically in one transaction.
-- A company must not be left committed without its initial Owner.
-- Support multiple Owners.
-- Prevent removal or demotion of the last Owner with transactional protection using `SELECT ... FOR UPDATE` as approved.
-- Test concurrent ownership changes and rollback behaviour; do not rely only on a pre-transaction application check.
+## Phase 1 boundaries
 
-## Secure engineering
+Included: authentication, company profile create/view/edit, tenant isolation, Owner/Admin/Member roles, invitations, last-Owner safeguards, lifecycle/security state and audit.
 
-- Never commit secrets, access tokens, private keys, production data, database dumps, or personal information.
-- Keep environment files containing secrets out of version control; provide only clearly fake examples if examples are later approved.
-- Validate and constrain untrusted input at server boundaries. Avoid logging JWTs, credentials, or sensitive company data.
-- Use parameterised database access and safe output handling.
-- Review dependency additions for necessity and maintenance/security impact before introducing them.
-- Preserve accessibility, data integrity, and existing security controls when changing code.
-
-## Documentation and verification
-
-- Keep documentation consistent with the implementation; clearly label planned behaviour versus implemented behaviour.
-- The planned Phase 1 documents are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/TENANT_ISOLATION.md`, `docs/RBAC.md`, and `docs/PHASE_1_ACCEPTANCE.md`.
-- Before implementation, review those documents and obtain project-owner approval of the acceptance criteria.
-- Add tests for normal behaviour, unauthorised access, cross-tenant access, invalid tokens, and Owner invariants as relevant to each approved change.
-- Run the narrowest relevant checks first, then the full required suite. Report exact commands and outcomes; distinguish not-run from passed.
-- GitHub Actions should run the agreed checks once workflow configuration is approved. Do not imply CI exists merely because its directory is present.
-
-## Current repository stage
-
-The initial repository foundation contains documentation and empty directory placeholders only. There is no application implementation, schema, migration, configured CI workflow, or deployment setup yet. Do not treat placeholders as working features.
+Deferred: departments, workflows, Markdown generation/export, document library/version history and GitHub content integration.
