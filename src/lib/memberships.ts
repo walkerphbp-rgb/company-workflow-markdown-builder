@@ -77,7 +77,56 @@ export function mapMembershipError(error: unknown) {
     FORBIDDEN:{status:403,error:"Your role does not permit this action."},
     NOT_FOUND:{status:404,error:"Company or invitation not found."},
     INVITATION_INVALID:{status:400,error:"Invitation is invalid, expired, revoked or unavailable."},
-    INVITATION_EMAIL_MISMATCH:{status:403,error:"Sign in with the email address that received this invitation."}
+    INVITATION_EMAIL_MISMATCH:{status:403,error:"Sign in with the email address that received this invitation."},
+    LAST_OWNER:{status:409,error:"A company must retain at least one active Owner."}
   };
   return known[message] || {status:500,error:"Membership operation failed."};
+}
+
+export async function changeMemberRole(companyId: string, targetUserId: string, nextRole: "OWNER" | "ADMIN" | "MEMBER") {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("UNAUTHENTICATED");
+  const db = getDatabase();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const actorRow = db.prepare("SELECT role FROM company_memberships WHERE company_id=? AND user_id=? AND status='ACTIVE'").get(companyId,actor.id) as {role:string}|undefined;
+    const target = db.prepare("SELECT role FROM company_memberships WHERE company_id=? AND user_id=? AND status='ACTIVE'").get(companyId,targetUserId) as {role:string}|undefined;
+    if (!actorRow || !target) throw new Error("NOT_FOUND");
+    if (actorRow.role !== "OWNER") throw new Error("FORBIDDEN");
+    if (target.role === "OWNER" && nextRole !== "OWNER") {
+      const count = db.prepare("SELECT COUNT(*) AS count FROM company_memberships WHERE company_id=? AND role='OWNER' AND status='ACTIVE'").get(companyId) as {count:number};
+      if (count.count <= 1) throw new Error("LAST_OWNER");
+    }
+    const now = nowIso();
+    db.prepare("UPDATE company_memberships SET role=? WHERE company_id=? AND user_id=?").run(nextRole,companyId,targetUserId);
+    const ownerCount = db.prepare("SELECT COUNT(*) AS count FROM company_memberships WHERE company_id=? AND role='OWNER' AND status='ACTIVE'").get(companyId) as {count:number};
+    db.prepare("UPDATE company_security_state SET owner_count=?,updated_at=? WHERE company_id=?").run(ownerCount.count,now,companyId);
+    db.prepare("INSERT INTO audit_logs (id,company_id,actor_user_id,action,target_type,target_id,details_json,created_at) VALUES (?,?,?,'MEMBER_ROLE_CHANGED','user',?,?,?)")
+      .run(randomUUID(),companyId,actor.id,targetUserId,JSON.stringify({from:target.role,to:nextRole}),now);
+    db.exec("COMMIT");
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
+}
+
+export async function removeMember(companyId: string, targetUserId: string) {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("UNAUTHENTICATED");
+  const db = getDatabase();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const actorRow = db.prepare("SELECT role FROM company_memberships WHERE company_id=? AND user_id=? AND status='ACTIVE'").get(companyId,actor.id) as {role:string}|undefined;
+    const target = db.prepare("SELECT role FROM company_memberships WHERE company_id=? AND user_id=? AND status='ACTIVE'").get(companyId,targetUserId) as {role:string}|undefined;
+    if (!actorRow || !target) throw new Error("NOT_FOUND");
+    if (actorRow.role !== "OWNER" && !(actorRow.role === "ADMIN" && target.role === "MEMBER")) throw new Error("FORBIDDEN");
+    if (target.role === "OWNER") {
+      const count = db.prepare("SELECT COUNT(*) AS count FROM company_memberships WHERE company_id=? AND role='OWNER' AND status='ACTIVE'").get(companyId) as {count:number};
+      if (count.count <= 1) throw new Error("LAST_OWNER");
+    }
+    const now = nowIso();
+    db.prepare("UPDATE company_memberships SET status='SUSPENDED' WHERE company_id=? AND user_id=?").run(companyId,targetUserId);
+    const ownerCount = db.prepare("SELECT COUNT(*) AS count FROM company_memberships WHERE company_id=? AND role='OWNER' AND status='ACTIVE'").get(companyId) as {count:number};
+    db.prepare("UPDATE company_security_state SET owner_count=?,updated_at=? WHERE company_id=?").run(ownerCount.count,now,companyId);
+    db.prepare("INSERT INTO audit_logs (id,company_id,actor_user_id,action,target_type,target_id,created_at) VALUES (?,?,?,'MEMBER_REMOVED','user',?,?)")
+      .run(randomUUID(),companyId,actor.id,targetUserId,now);
+    db.exec("COMMIT");
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
