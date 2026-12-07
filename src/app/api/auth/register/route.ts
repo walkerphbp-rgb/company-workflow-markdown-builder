@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const password = typeof record.password === "string" ? record.password : "";
   try {
     const created = await createUser(email, name, password);
-    const verificationUrl = new URL("/api/auth/verify?token=" + encodeURIComponent(created.verificationToken), request.nextUrl.origin).toString();
+    const verificationUrl = new URL("/verify#token=" + encodeURIComponent(created.verificationToken), request.nextUrl.origin).toString();
     return NextResponse.json({ ok: true, message: "Account created. Verify the email before creating a company.", verificationUrl }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
