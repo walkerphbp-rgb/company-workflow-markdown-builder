@@ -21,11 +21,14 @@ export async function getAuthenticatedAccount() {
   if (!sessionSecret) return null;
 
   try {
-    const account = new Account(configuredClient().setSession(sessionSecret));
-    return await account.get();
+    return await createSessionAccountClient(sessionSecret).get();
   } catch {
     return null;
   }
+}
+
+export function createSessionAccountClient(sessionSecret: string): Account {
+  return new Account(configuredClient().setSession(sessionSecret));
 }
 
 export function getSessionCookieName(): string {

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
-import { Account } from "node-appwrite";
 import { cookies } from "next/headers";
-import { getAuthenticatedAccount, getSessionCookieName } from "@/lib/appwrite/server";
+import {
+  createSessionAccountClient,
+  getAuthenticatedAccount,
+  getSessionCookieName
+} from "@/lib/appwrite/server";
 
 export async function POST() {
   const cookieStore = await cookies();
@@ -12,13 +15,9 @@ export async function POST() {
     const sessionSecret = cookieStore.get(cookieName)?.value;
     if (sessionSecret) {
       try {
-        const client = new (await import("node-appwrite")).Client()
-          .setEndpoint(process.env.APPWRITE_ENDPOINT!)
-          .setProject(process.env.APPWRITE_PROJECT_ID!)
-          .setSession(sessionSecret);
-        await new Account(client).deleteSession({ sessionId: "current" });
+        await createSessionAccountClient(sessionSecret).deleteSession({ sessionId: "current" });
       } catch {
-        // Clear the local session even if the remote session has already expired.
+        // Clear the local cookie even if the remote session has already expired.
       }
     }
   }
