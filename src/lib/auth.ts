@@ -40,7 +40,10 @@ export async function createUser(emailInput: string, nameInput: string, password
     db.prepare("INSERT INTO users (id,email,name,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?)")
       .run(id, email, name, hashPassword(password), now, now);
   } catch { throw new Error("ACCOUNT_EXISTS"); }
-  return { id, email, name, emailVerification: false };
+  const verificationToken = randomBytes(32).toString("base64url");
+  db.prepare("INSERT INTO email_verification_tokens (user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?)")
+    .run(id, hashToken(verificationToken), new Date(Date.now() + 86400000).toISOString(), now);
+  return { user: { id, email, name, emailVerification: false }, verificationToken };
 }
 
 export async function createSession(userId: string) {
@@ -104,4 +107,19 @@ export function authenticate(emailInput: string, password: string) {
   }
   db.prepare("DELETE FROM login_attempts WHERE email_key = ?").run(key);
   return { id: user!.id, email: user!.email, name: user!.name };
+}
+
+export function verifyEmailToken(token: string): boolean {
+  const db = getDatabase();
+  const now = nowIso();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const row = db.prepare("SELECT user_id FROM email_verification_tokens WHERE token_hash=? AND expires_at>?")
+      .get(hashToken(token), now) as { user_id: string } | undefined;
+    if (!row) { db.exec("ROLLBACK"); return false; }
+    db.prepare("UPDATE users SET email_verified_at=?,updated_at=? WHERE id=?").run(now, now, row.user_id);
+    db.prepare("DELETE FROM email_verification_tokens WHERE user_id=?").run(row.user_id);
+    db.exec("COMMIT");
+    return true;
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
