@@ -41,7 +41,7 @@ Production account registration is deliberately disabled until an email-delivery
 
 ## Database
 
-The schema is initialized automatically on first server-side database access. It includes users, sessions, companies, memberships, lifecycle/security state, invitations, audit logs, verification tokens and login throttling. Schema creation is issued as an atomic write batch.
+The schema is initialized automatically on first server-side database access. It includes users, sessions, companies, memberships, lifecycle/security state, invitations, audit logs, verification tokens and login throttling. Schema creation is issued as an atomic write batch. Because Turso's remote statement API creates a separate logical connection per statement and foreign-key enforcement is connection-scoped/off by default, parent-record existence is guarded by database triggers; the application does not rely on SQLite foreign-key PRAGMA state. User/company deletion and cascade deletion are not implemented.
 
 Production database operations are asynchronous and use the remote Turso database. The local SQLite file is only a development fallback; it is not used by Netlify production functions.
 
