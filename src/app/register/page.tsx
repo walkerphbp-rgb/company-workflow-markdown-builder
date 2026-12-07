@@ -41,7 +41,7 @@ export default function RegisterPage() {
       <label htmlFor="password">Password</label><input id="password" type="password" minLength={12} maxLength={256} required value={password} onChange={e=>setPassword(e.target.value)}/>
       {message&&<p role="status" className="notice">{message}</p>}
       {verificationUrl&&<p><a href={verificationUrl}>Verify email address</a></p>}
-      {email&&<button type="button" className="secondary-button" disabled={resending} onClick={resendVerification}>{resending?"Sending…":"Resend verification email"}</button>}
+      {email&&<button type="button" className="secondary" disabled={resending} onClick={resendVerification}>{resending?"Sending…":"Resend verification email"}</button>}
       {resendMessage&&<p role="status" className="notice">{resendMessage}</p>}
       <button type="submit" disabled={busy}>{busy?"Creating…":"Create account"}</button>
     </form>
